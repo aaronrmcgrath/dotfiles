@@ -29,7 +29,16 @@ build_agents_md() {
       cat "$f"
     done
 
-    # Skills
+    # Skills — root level (tdd, grill-me, etc.)
+    for f in "$AI_DIR"/skills/*.md; do
+      [[ -f "$f" ]] || continue
+      echo ""
+      echo "---"
+      echo "<!-- source: ~/.ai/skills/$(basename "$f") -->"
+      cat "$f"
+    done
+
+    # Skills — domain level (php, js, lua)
     for f in "$AI_DIR"/skills/domains/*.md; do
       [[ -f "$f" ]] || continue
       echo ""
@@ -54,35 +63,50 @@ build_agents_md() {
 # ── ~/.claude/skills/<name>/SKILL.md ──────────────────────────────────────────
 
 build_skills() {
-  local skills_dir="$AI_DIR/skills/domains"
-  [[ -d "$skills_dir" ]] || { echo "No skills/domains directory found"; return; }
+  _compile_skill_dir() {
+    local src_dir="$1"
+    local label="$2"  # e.g., "skills/" or "skills/domains/"
+    local count=0
 
-  for src in "$skills_dir"/*.md; do
-    [[ -f "$src" ]] || continue
-    local name
-    name=$(basename "$src" .md)
-    local dest_dir="$HOME/.claude/skills/$name"
-    local dest="$dest_dir/SKILL.md"
+    for src in "$src_dir"/*.md; do
+      [[ -f "$src" ]] || continue
+      local name
+      name=$(basename "$src" .md)
+      local dest_dir="$HOME/.claude/skills/$name"
+      local dest="$dest_dir/SKILL.md"
 
-    mkdir -p "$dest_dir"
+      mkdir -p "$dest_dir"
 
-    # Extract first H1 as description fallback
-    local description
-    description=$(grep -m1 '^# ' "$src" | sed 's/^# //' || echo "$name skill")
+      # Extract first H1 as description fallback
+      local description
+      description=$(grep -m1 '^# ' "$src" | sed 's/^# //' || echo "$name skill")
 
-    {
-      echo "---"
-      echo "name: $name"
-      echo "description: $description"
-      echo "generated: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
-      echo "source: ~/.ai/skills/domains/$name.md"
-      echo "---"
-      echo ""
-      cat "$src"
-    } > "$dest"
+      {
+        echo "---"
+        echo "name: $name"
+        echo "description: $description"
+        echo "generated: $(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+        echo "source: ~/.ai/$label$name.md"
+        echo "---"
+        echo ""
+        cat "$src"
+      } > "$dest"
 
-    echo "Wrote $dest"
-  done
+      echo "Wrote $dest"
+      ((count++)) || true
+    done
+    echo "  ($count skills from $label)"
+  }
+
+  # Root-level skills (tdd, grill-me, write-a-prd, prd-to-issue, pr-review)
+  if [[ -d "$AI_DIR/skills" ]]; then
+    _compile_skill_dir "$AI_DIR/skills" "skills/"
+  fi
+
+  # Domain skills (php, js, lua)
+  if [[ -d "$AI_DIR/skills/domains" ]]; then
+    _compile_skill_dir "$AI_DIR/skills/domains" "skills/domains/"
+  fi
 }
 
 # ── MCP servers → ~/.claude/settings.json ─────────────────────────────────────

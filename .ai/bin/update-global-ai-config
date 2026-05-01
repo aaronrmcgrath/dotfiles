@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# update-global-ai-config — Update an existing project's .ai/ with latest global template.
+#
+# Usage: Run from inside the project directory.
+#   ~/.ai/bin/update-global-ai-config          # updates .ai/ in current project
+#   ~/.ai/bin/update-global-ai-config path/to/project  # updates in specified dir
+#
+# What it does:
+#   1. Backs up existing .ai/ to .ai.backup.YYYYMMDD_HHMMSS/
+#   2. Updates project .ai/ files with current global template
+#   3. Preserves project-specific files (project_stack.md, etc.)
+#   4. Reports diff between old and new
+
+set -euo pipefail
+
+AI_DIR="$HOME/.ai"
+TEMPLATE_DIR="$AI_DIR/templates/project"
+PROJECT_DIR="${1:-.}"
+PROJECT_AI="$PROJECT_DIR/.ai"
+TIMESTAMP=$(date '+%Y%m%d_%H%M%S')
+
+# ── Validate ──────────────────────────────────────────────────────────────────
+
+if [[ ! -d "$PROJECT_AI" ]]; then
+  echo "No .ai/ directory found at $PROJECT_AI"
+  echo "Use ~/.ai/bin/clone-global-ai-config to initialize one first."
+  exit 1
+fi
+
+if [[ ! -d "$TEMPLATE_DIR" ]]; then
+  echo "ERROR: Template directory not found at $TEMPLATE_DIR"
+  exit 1
+fi
+
+# ── Backup ────────────────────────────────────────────────────────────────────
+
+BACKUP_DIR="$PROJECT_DIR/.ai.backup.$TIMESTAMP"
+echo "Backing up current .ai/ to .ai.backup.$TIMESTAMP/"
+cp -r "$PROJECT_AI" "$BACKUP_DIR"
+
+# ── Update ────────────────────────────────────────────────────────────────────
+
+# Update template files (commands, agents, skills) but preserve project-specific files
+echo "Updating project .ai/ from global template..."
+
+# Create directories if they don't exist
+mkdir -p "$PROJECT_AI"/{commands,agents,skills,mcp,signals}
+
+# Sync agents, skills, commands from template (overwrite only existing files)
+for dir in agents skills commands; do
+  src_dir="$TEMPLATE_DIR/$dir"
+  dst_dir="$PROJECT_AI/$dir"
+  [[ -d "$src_dir" ]] || continue
+  mkdir -p "$dst_dir"
+  for f in "$src_dir"/*.md; do
+    [[ -f "$f" ]] || continue
+    cp "$f" "$dst_dir/"
+    echo "✓ Updated $dir/$(basename "$f")"
+  done
+done
+
+# Update signal log template
+cp "$HOME/.ai/signals/SIGNAL-TEMPLATE.md" "$PROJECT_AI/signals/SIGNAL-TEMPLATE.md"
+echo "✓ Updated signals/SIGNAL-TEMPLATE.md"
+
+# ── Diff Summary ──────────────────────────────────────────────────────────────
+
+echo ""
+echo "Backup saved to: $BACKUP_DIR"
+echo ""
+echo "Files that may need manual reconciliation:"
+echo "  - $PROJECT_AI/project_stack.md (your customizations preserved)"
+echo "  - $PROJECT_AI/ubiquitous_language.md (your customizations preserved)"
+echo "  - $PROJECT_AI/security.md (your customizations preserved)"
+echo "  - $PROJECT_AI/memory.md (your project memory preserved)"
+echo ""
+echo "Review the diff and manually merge any template changes you want:"
+echo "  diff -r $BACKUP_DIR/commands/ $PROJECT_AI/commands/"
+echo "  diff -r $BACKUP_DIR/agents/ $PROJECT_AI/agents/"
+echo "  diff -r $BACKUP_DIR/skills/ $PROJECT_AI/skills/"

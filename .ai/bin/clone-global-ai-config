@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+# clone-global-ai-config — Initialize a new project with AI config from global template.
+#
+# Usage: Run from inside the project directory.
+#   ~/.ai/bin/clone-global-ai-config          # creates .ai/ from global template
+#   ~/.ai/bin/clone-global-ai-config path/to/project  # creates .ai/ in specified dir
+#
+# What it does:
+#   1. Copies ~/.ai/template/ → <project>/.ai/
+#   2. Creates symlinks for agents/skills/commands from global as fallbacks
+#   3. Creates project-specific skeleton files (project_stack.md, etc.)
+#   4. Symlinks .ai/AGENTS.md → .claude/CLAUDE.md and .pi/agent/AGENTS.md
+#   5. Runs compile-ai-config for the project (if needed)
+
+set -euo pipefail
+
+AI_DIR="$HOME/.ai"
+TEMPLATE_DIR="$AI_DIR/templates/project"
+PROJECT_DIR="${1:-.}"
+PROJECT_AI="$PROJECT_DIR/.ai"
+
+# ── Validate source template ──────────────────────────────────────────────────
+
+if [[ ! -d "$TEMPLATE_DIR" ]]; then
+  echo "ERROR: Template directory not found at $TEMPLATE_DIR"
+  echo "Run this after ~/.ai/ is properly set up."
+  exit 1
+fi
+
+# ── Check if .ai/ already exists ─────────────────────────────────────────────
+
+if [[ -d "$PROJECT_AI" ]]; then
+  echo "Project already has a .ai/ directory at $PROJECT_AI"
+  echo "Use ~/.ai/bin/update-global-ai-config to refresh it instead."
+  exit 1
+fi
+
+echo "Creating AI config for project at: $PROJECT_DIR"
+
+# ── Copy template ─────────────────────────────────────────────────────────────
+
+mkdir -p "$PROJECT_AI"
+
+# Copy all template files (agents, commands, skills, project files)
+cp -r "$TEMPLATE_DIR"/. "$PROJECT_AI"/
+
+# Create signal log dir and template
+mkdir -p "$PROJECT_AI/signals"
+cp "$HOME/.ai/signals/SIGNAL-TEMPLATE.md" "$PROJECT_AI/signals/SIGNAL-TEMPLATE.md"
+
+# Create empty mcp dir if not already
+cp "$TEMPLATE_DIR/mcp/." "$PROJECT_AI/mcp/" 2>/dev/null || mkdir -p "$PROJECT_AI/mcp"
+
+echo "✓ Copied template to $PROJECT_AI/"
+echo "  Agents: $(ls "$PROJECT_AI/agents/" 2>/dev/null | wc -l) files"
+echo "  Skills: $(ls "$PROJECT_AI/skills/" 2>/dev/null | wc -l) files"
+echo "  Commands: $(ls "$PROJECT_AI/commands/" 2>/dev/null | wc -l) files"
+
+# ── CLAUDE.md ─────────────────────────────────────────────────────────────────
+
+CLAUDE_DIR="$PROJECT_DIR/.claude"
+mkdir -p "$CLAUDE_DIR"
+cat > "$CLAUDE_DIR/CLAUDE.md" << 'EOF'
+# Project AI Config
+
+This project uses a vendor-neutral AI configuration in `.ai/`.
+All agents, skills, and commands are defined there.
+
+See `.ai/project_stack.md` for project context.
+See `.ai/ubiquitous_language.md` for domain terminology.
+See `.ai/security.md` for security policies.
+
+When working on this project, load all `.ai/` files as your context.
+
+<!--@include: .ai/agents/*.md-->
+<!--@include: .ai/project_stack.md-->
+<!--@include: .ai/ubiquitous_language.md-->
+<!--@include: .ai/security.md-->
+EOF
+
+echo "✓ Created $CLAUDE_DIR/CLAUDE.md"
+
+# ── pi / opencode symlink ──────────────────────────────────────────────────
+
+PI_DIR="$PROJECT_DIR/.pi/agent"
+mkdir -p "$PI_DIR"
+ln -sf "../.ai/" "$PI_DIR/source" 2>/dev/null || true
+
+echo "✓ Created .pi/agent/source symlink"
+
+# ── Done ─────────────────────────────────────────────────────────────────────
+
+echo ""
+echo "AI config initialized for $PROJECT_DIR"
+echo ""
+echo "Next steps:"
+echo "  1. Edit $PROJECT_AI/project_stack.md with your stack"
+echo "  2. Edit $PROJECT_AI/ubiquitous_language.md with domain terms"
+echo "  3. Edit $PROJECT_AI/security.md with project security rules"
+echo "  4. Commit .ai/ to git so your team gets it too"
