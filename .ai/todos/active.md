@@ -47,21 +47,15 @@ status: active
   - Form factors (mid-tower, SFF, ITX)
   - Cooling, PSU, case considerations
 
-**#4 — Model landscape: cheapest/free, open-source, best, use cases**
-- [ ] Cheapest/free options (OpenRouter free tier, Groq, Gemini Flash, local Ollama)
-- [ ] Open-source / open-weights (Llama, Mistral, Qwen, DeepSeek, Phi, Gemma)
-- [ ] Best-in-class by capability (Claude Sonnet/Opus, GPT-5, Gemini Pro)
-- [ ] Use-case mapping:
-  - Code generation / review
-  - Long-context tasks
-  - Reasoning / planning
-  - Quick Q&A / cheap fallbacks
-  - Local / privacy-sensitive
-  - Multimodal (vision, audio)
-- [ ] Where the current default (`minimax-m3`) fits in the landscape — confidence
-  the model is the right one for internet search / research / reasoning
-- [ ] Update `commands/openrouter-status.md` and the homelab bundle's
-  "Tools & resources" section accordingly
+**#4 — Model landscape: cheapest/free, open-source, best, use cases** ✅
+- [x] Identified MiniMax-M3 as the user's current pi default (Chinese AI company, frontier)
+- [x] Cross-referenced Claude convs 138 & 143 for prior model research
+- [x] Top 5 general + 5 categories with Hosted + Local columns
+- [x] Real pricing from this universe (DeepSeek V3.2, Claude Sonnet 4.6, etc.)
+- [x] $15-20/mo budget projection (~$8-12 realistic)
+- [x] Saved to `~/.ai/todos/model-landscape-2026-08-18.md`
+- *Skipped:* Multimodal (vision, audio) — out of scope for current ask
+- *Skipped:* Update `commands/openrouter-status.md` and homelab "Tools" — can do as part of #2 homelab cleanup
 
 **#5 — New projects using the extraction pattern**
 - [ ] **Truck camper** (likely needs vehicle specs, build plans, weight/budget
