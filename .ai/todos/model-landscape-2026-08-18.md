@@ -13,6 +13,19 @@ sources:
 
 # Model Landscape — August 2026
 
+> ⚠️ **DISCLAIMER — read first**
+>
+> This is **research, not tested.** Recommendations are based on
+> documentation and prior conversation data, not hands-on benchmarking by
+> the user. Validate on your own tasks before committing.
+>
+> **Re-visit this doc regularly** — the landscape moves fast:
+> - **Pricing:** re-check every 1-3 months
+> - **Model availability:** monthly (new models drop often)
+> - **This doc:** refresh quarterly
+>
+> Add your test results to `## Test log` at the bottom as you go.
+
 Optimized for: **token/cost efficiency, price, speed, safety, accuracy**.
 
 > ⚠️ **Caveats:** Pricing changes weekly. Re-check providers before committing.
@@ -146,6 +159,27 @@ casual planning that doesn't need frontier quality.
 
 ---
 
+## Multimodal (vision + audio)
+
+Not covered in the categories above. Quick reference if you need it.
+
+**Vision (image input):**
+- **Best:** MiniMax-M3, Claude Sonnet 4.6, GPT-4o, Gemini 2.5 Pro
+- **Cheapest:** Qwen2-VL-7B (local via Ollama, free), Llama 3.2 Vision 11B
+- **Open source specialist:** Qwen2-VL (best open vision model)
+
+**Audio (input + output):**
+- **Best:** Gemini 2.5 Pro (native audio), GPT-4o realtime API
+- **Cheapest:** Whisper (transcription only, local via Ollama)
+- **Open source:** Whisper large-v3 for STT, Bark/Piper for TTS
+
+**Recommendation:** for image-based homelab work (screenshots, error
+photos, receipts), **Gemini 2.5 Pro** via OpenRouter is the cheapest
+strong option. For local-only, **Qwen2-VL-7B** via Ollama works on the
+Dell (slowly).
+
+---
+
 ## Cost planning — your $15-20/month budget
 
 | Workload | Model | Est. monthly cost |
@@ -189,3 +223,12 @@ frontier models for the 20% of tasks that need them.
 - Disable provider-side data retention at the account level if privacy
   matters
 - Family use: one account, multiple API keys, spending caps per key
+
+---
+
+## Test log
+
+> **Add your actual test results here as you try these models.** Format:
+> `YYYY-MM-DD | model | task | result | notes`
+
+*(no tests yet — this section is for the user to fill in)*

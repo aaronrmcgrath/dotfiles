@@ -54,8 +54,11 @@ status: active
 - [x] Real pricing from this universe (DeepSeek V3.2, Claude Sonnet 4.6, etc.)
 - [x] $15-20/mo budget projection (~$8-12 realistic)
 - [x] Saved to `~/.ai/todos/model-landscape-2026-08-18.md`
-- *Skipped:* Multimodal (vision, audio) — out of scope for current ask
-- *Skipped:* Update `commands/openrouter-status.md` and homelab "Tools" — can do as part of #2 homelab cleanup
+- [x] Added **multimodal section** (vision: MiniMax-M3/GPT-4o/Gemini 2.5 Pro, Qwen2-VL-7B local; audio: Gemini 2.5 Pro, Whisper local)
+- [x] Added **disclaimer** at top: research only, not tested, re-visit quarterly
+- [x] Added **Test log** section at bottom for the user to fill in as they go
+- [x] Updated homelab `AGENTS.md` "Cost-conscious AI tooling" to point at the new doc
+- *Skipped:* Update `commands/openrouter-status.md` — kept minimal (it's just a credit-check command, not a model-recommendation surface)
 
 **#5 — New projects using the extraction pattern**
 - [ ] **Truck camper** (likely needs vehicle specs, build plans, weight/budget
