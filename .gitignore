@@ -92,6 +92,10 @@ AGENTS.md
 # Nested per-bundle git repos (for local-only history/diffs)
 .ai/projects/*/.git/
 
+# Generated file at home root — DO NOT confuse with bundle AGENTS.md files
+# (which live under .ai/projects/*/AGENTS.md and ARE tracked)
+/AGENTS.md
+
 # Machine-local shell config
 .zshrc.local
 
