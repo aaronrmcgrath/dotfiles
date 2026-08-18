@@ -10,6 +10,48 @@
 .claude.json*
 .env
 
+# Defense in depth — private keys / certs anywhere
+*.pem
+*.key
+*.p12
+*.pfx
+*.asc
+*.p8
+
+# GPG
+.gnupg/
+
+# Password stores
+.password-store/
+.config/Bitwarden/
+
+# Cloud / SaaS credentials
+.config/gh/hosts.yml
+.config/gh/hosts.yml.lock
+
+# Tailscale state (private keys, node identity)
+.tailscale/
+
+# Claude Code — track only settings.json + CLAUDE.md, ignore all local state
+.claude/.credentials.json
+.claude/.credentials*.json
+.claude/history.jsonl
+.claude/file-history/
+.claude/sessions/
+.claude/session-env/
+.claude/paste-cache/
+.claude/plans/
+.claude/projects/
+.claude/backups/
+.claude/telemetry/
+.claude/cache/
+.claude/shell-snapshots/
+.claude/downloads/
+.claude/plugins/
+.claude/mcp-needs-auth-cache.json
+.claude/settings.local.json
+.claude/.last-cleanup
+
 # History and cache files
 .zsh_history
 .bash_history
