@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "project_slug": "homelab-mclab",
+  "claude_project_uuid": "019d4b5d-472e-74d9-b945-09d993a80db7",
+  "claude_project_name": "McLab (Homelab Project)",
+  "extracted_at": "2026-05-01T00:00:00+00:00",
+  "export_dir": "/home/armcgrath/Documents/Personal/other/claude_data/data-c1562f5b-b11c-422f-a1bc-c8dd271c8f90-1781198536-1964baa8-batch-0000",
+  "has_memory": true,
+  "doc_count": 9,
+  "latest_doc_filename": "v8 Homelab summary/plan"
+}

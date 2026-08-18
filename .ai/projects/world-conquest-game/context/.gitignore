@@ -1,0 +1,6 @@
+# Raw conversation archive and Claude project memory contain personal
+# content. They stay on this machine only.
+# To override (track in dotfiles too), delete these two lines or use
+# `git add -f` on specific files.
+conversations/
+memory.md

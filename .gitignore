@@ -43,6 +43,13 @@ AGENTS.md
 .claude/agents/
 .claude/commands/
 
+# AI project bundles — raw conversation archives and Claude project memory
+# contain personal content. Synthesized AGENTS.md / data/*.json stay tracked.
+.ai/projects/*/context/conversations/
+.ai/projects/*/context/memory.md
+# Nested per-bundle git repos (for local-only history/diffs)
+.ai/projects/*/.git/
+
 # Machine-local shell config
 .zshrc.local
 

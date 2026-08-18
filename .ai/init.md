@@ -39,6 +39,7 @@ This directory (`~/.ai/`) is the single source of truth for AI assistant configu
 | `agents/*.md` | yes | symlinked → `~/.claude/agents/` | Claude Code |
 | `commands/*.md` | yes | symlinked → `~/.claude/commands/` | Claude Code |
 | `user.md` + `machine.md` + others | — | concatenated → `~/AGENTS.md` | All other vendors |
+| `projects/<name>/` | varies | `@`-import in `init.md` (preserved in `~/AGENTS.md`) | pi + any `@`-import-aware harness |
 
 ## New Machine Setup
 
@@ -56,3 +57,84 @@ and must never be committed to a public repo.
 - Add an agent: write `agents/<name>.md`, re-run symlink step.
 - Add a vendor target: add a compile case in `bin/compile-ai-config`.
 - Per-project overrides: `<project>/.ai/` + `<project>/.claude/CLAUDE.md`.
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+
+---
+
+## Active Projects
+
+Project bundles live in `projects/<name>/`. Each is a self-contained, portable
+context bundle any AI harness can load (pi resolves `@`-imports at runtime;
+Ollama/Open WebUI/claude-code load the same file directly — see each bundle's
+`adapters/` dir).
+
+| Project | Bundle | Purpose |
+|---|---|---|
+| cosmic-solitaire | `projects/cosmic-solitaire/` |  |
+| McLab Homelab | `projects/homelab-mclab/` | McGrath home lab — devices, services, current state, decision log |
+| homestead-land-management | `projects/homestead-land-management/` |  |
+| how-to-use-claude | `projects/how-to-use-claude/` |  |
+| japan-2027 | `projects/japan-2027/` |  |
+| laura-special-associate-assignment | `projects/laura-special-associate-assignment/` |  |
+| noah-s-roblox-game | `projects/noah-s-roblox-game/` |  |
+| world-conquest-game | `projects/world-conquest-game/` |  |
+
+### Loading a project
+
+The harness that supports `@`-imports will resolve the reference on read.
+`compile-ai-config` does not auto-walk `projects/` — the references below are
+preserved verbatim into `~/AGENTS.md`.
+
+@/home/armcgrath/.ai/projects/cosmic-solitaire/AGENTS.md
+@/home/armcgrath/.ai/projects/homelab-mclab/AGENTS.md
+@/home/armcgrath/.ai/projects/homestead-land-management/AGENTS.md
+@/home/armcgrath/.ai/projects/how-to-use-claude/AGENTS.md
+@/home/armcgrath/.ai/projects/japan-2027/AGENTS.md
+@/home/armcgrath/.ai/projects/laura-special-associate-assignment/AGENTS.md
+@/home/armcgrath/.ai/projects/noah-s-roblox-game/AGENTS.md
+@/home/armcgrath/.ai/projects/world-conquest-game/AGENTS.md

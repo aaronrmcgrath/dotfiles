@@ -1,0 +1,582 @@
+#!/usr/bin/env bash
+# Extracts a Claude data-export project into a vendor-agnostic, portable
+# project bundle under ~/.ai/projects/<name>/.
+#
+# Idempotent: re-running with the same args updates files in place.
+#
+# Usage:
+#   claude-project-extract --list <export-dir>
+#   claude-project-extract <export-dir> --uuid <uuid> [--name <slug>] [--register]
+#   claude-project-extract <export-dir> --all [--register]
+#   claude-project-extract --help
+#
+# The Claude data export structure (post-unzip):
+#   <export-dir>/
+#     conversations.json
+#     memories.json
+#     users.json
+#     projects/<uuid>.json
+#
+# Output bundle structure (under ~/.ai/projects/<slug>/):
+#   AGENTS.md                  full canonical context
+#   AGENTS.compact.md          compact version for small local models
+#   README.md
+#   CHANGELOG.md
+#   context/
+#     claude-project-<slug>.md  raw source project JSON
+#     memory.md                 project memory block (if present)
+#     plan-latest.md            newest plan/versioned document
+#     plan-changelog.md         v1..vN changelog summary (if versioned)
+#   adapters/
+#     pi.md, ollama.md, opencode.md, claude-code.md, generic.md
+#   data/
+#     devices.json, tasks.json, network.json   (if inferable)
+#   source.json                provenance metadata
+
+set -euo pipefail
+
+PROJECTS_DIR="$HOME/.ai/projects"
+INIT_MD="$HOME/.ai/init.md"
+COMPILE_BIN="$HOME/.ai/bin/compile-ai-config"
+
+usage() {
+  sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'
+  exit "${1:-0}"
+}
+
+die() { echo "error: $*" >&2; exit 1; }
+note() { echo "  $*"; }
+
+# ── arg parsing ───────────────────────────────────────────────────────────────
+
+EXPORT_DIR=""
+UUID=""
+NAME=""
+LIST_ONLY=0
+ALL=0
+REGISTER=0
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --list) LIST_ONLY=1; shift ;;
+    --all) ALL=1; shift ;;
+    --uuid) UUID="$2"; shift 2 ;;
+    --name) NAME="$2"; shift 2 ;;
+    --register) REGISTER=1; shift ;;
+    -h|--help) usage 0 ;;
+    -*) die "unknown flag: $1" ;;
+    *) EXPORT_DIR="$1"; shift ;;
+  esac
+done
+
+[[ -n "$EXPORT_DIR" ]] || die "missing <export-dir> (try --help)"
+[[ -d "$EXPORT_DIR" ]] || die "export dir not found: $EXPORT_DIR"
+[[ -d "$EXPORT_DIR/projects" ]] || die "no projects/ subdir in $EXPORT_DIR (is this a Claude export?)"
+
+# ── list mode ─────────────────────────────────────────────────────────────────
+
+if [[ "$LIST_ONLY" -eq 1 ]]; then
+  echo "Projects in $EXPORT_DIR/projects/:"
+  for f in "$EXPORT_DIR/projects"/*.json; do
+    [[ -f "$f" ]] || continue
+    uuid=$(basename "$f" .json)
+    name=$(jq -r '.name // "(no name)"' "$f" 2>/dev/null)
+    docs=$(jq -r '(.docs // []) | length' "$f" 2>/dev/null)
+    printf "  %s  %-40s  docs=%s\n" "$uuid" "$name" "$docs"
+  done
+  exit 0
+fi
+
+# ── slugify ───────────────────────────────────────────────────────────────────
+
+slugify() {
+  echo "$1" \
+    | tr '[:upper:]' '[:lower:]' \
+    | sed -E 's/[^a-z0-9]+/-/g; s/^-+//; s/-+$//' \
+    | cut -c1-60
+}
+
+# ── python extraction core (one heredoc, no temp files) ───────────────────────
+
+extract_project() {
+  local export_dir="$1" uuid="$2" out_dir="$3" slug="$4"
+
+  mkdir -p "$out_dir/context" "$out_dir/adapters" "$out_dir/data"
+
+  # Privacy guard: exclude raw conversations and Claude project memory by
+  # default. These contain personal content; the synthesized AGENTS.md,
+  # README, and data/*.json are the public-safe artifacts.
+  cat > "$out_dir/context/.gitignore" <<'GI'
+# Raw conversation archive and Claude project memory contain personal
+# content. They stay on this machine only.
+# To override (track in dotfiles too), delete these two lines or use
+# `git add -f` on specific files.
+conversations/
+memory.md
+GI
+
+  EXPORT_DIR="$export_dir" UUID="$uuid" OUT_DIR="$out_dir" SLUG="$slug" \
+  python3 <<'PY'
+import json, os, re, sys
+from pathlib import Path
+from datetime import datetime, timezone
+
+export = Path(os.environ['EXPORT_DIR'])
+uuid   = os.environ['UUID']
+out    = Path(os.environ['OUT_DIR'])
+slug   = os.environ['SLUG']
+
+proj_file = export / 'projects' / f'{uuid}.json'
+if not proj_file.exists():
+    sys.exit(f'project not found: {proj_file}')
+
+project = json.loads(proj_file.read_text())
+memories_doc = None
+if (export / 'memories.json').exists():
+    memories = json.loads((export / 'memories.json').read_text())
+    if memories and isinstance(memories, list):
+        m = memories[0].get('project_memories') or {}
+        memories_doc = m.get(uuid)
+
+# ── collect documents ──────────────────────────────────────────────────────
+docs = project.get('docs') or []
+
+# find the "latest versioned plan" — heuristic: a doc with the most recent
+# created_at whose filename or content looks like a plan
+def looks_like_plan(d):
+    name = (d.get('filename') or '').lower()
+    body = (d.get('content') or '').lower()
+    return any(k in name for k in ('plan', 'summary', 'context', 'homelab', 'mclab')) \
+        or ('## changelog' in body or 'project plan' in body)
+
+versioned = [d for d in docs if re.search(r'v\d+', d.get('filename','') + d.get('content',''))]
+plans     = [d for d in docs if looks_like_plan(d)]
+latest    = None
+if versioned:
+    latest = max(versioned, key=lambda d: d.get('created_at',''))
+elif plans:
+    latest = max(plans, key=lambda d: d.get('created_at',''))
+elif docs:
+    latest = max(docs, key=lambda d: d.get('created_at',''))
+
+# ── write raw source copies ────────────────────────────────────────────────
+(out / 'context' / f'claude-project-{slug}.md').write_text(
+    f'<!-- source: {proj_file} -->\n\n```json\n{json.dumps(project, indent=2)}\n```\n'
+)
+if memories_doc:
+    (out / 'context' / 'memory.md').write_text(
+        f'<!-- source: {export}/memories.json → project_memories[{uuid}] -->\n\n{memories_doc}\n'
+    )
+if latest:
+    (out / 'context' / 'plan-latest.md').write_text(
+        f'<!-- source: {proj_file} docs[{latest["uuid"][:8]}] ({latest["filename"]}) -->\n\n{latest["content"]}\n'
+    )
+
+# ── synthesize AGENTS.md (full) ────────────────────────────────────────────
+def section(s): return f'\n## {s}\n\n'
+def sub(s):     return f'\n### {s}\n\n'
+
+def fmt_plan(d):
+    h = re.search(r'^#+\s+(.+)$', d['content'], re.M)
+    title = h.group(1).strip() if h else d['filename']
+    return f'**{d["filename"]}** (`{d["uuid"][:8]}`) — created {d["created_at"][:10]}\n'
+
+plan_index = '\n'.join(fmt_plan(d) for d in sorted(docs, key=lambda d: d.get('created_at','')))
+
+memory_section = ''
+if memories_doc:
+    memory_section = section('Project Memory (from Claude)') + memories_doc + '\n'
+
+latest_section = ''
+if latest:
+    latest_section = section('Latest Plan Document') + \
+        f'**Source:** `{latest["filename"]}` ({latest["created_at"][:10]})\n\n' + \
+        latest['content'] + '\n'
+
+# ── synthesize a real one-liner summary ───────────────────────────────────
+def one_liner(project, latest, memory):
+    # 1. Try the explicit description — but truncate to first paragraph
+    desc = (project.get('description') or '').strip()
+    if desc:
+        # take the first non-empty line
+        for line in desc.splitlines():
+            line = line.strip().lstrip('#').strip()
+            if line and not line.lower().startswith(('vision','context','goals','## ')):
+                return line[:200]
+        return desc.split('\n\n')[0].replace('\n',' ').strip()[:200]
+    # 2. Try the latest plan — first heading or first paragraph
+    if latest:
+        body = latest['content']
+        m = re.search(r'^#+\s+(.+)$', body, re.M)
+        if m: return m.group(1).strip()[:200]
+        return body.split('\n\n')[0].replace('\n',' ').strip()[:200]
+    # 3. Try the memory block
+    if memory:
+        for line in memory.splitlines():
+            line = line.strip().lstrip('#*').strip()
+            if line: return line[:200]
+    return f"Claude project '{project.get('name','(unnamed)')}' — {len(project.get('docs') or [])} docs, no description."
+
+agents_md = f'''---
+project: {slug}
+version: 1.0
+generated: {datetime.now(timezone.utc).strftime("%Y-%m-%d")}
+source: claude-data-export
+source_uuid: {uuid}
+compatibility:
+  - pi-coding-agent
+  - ollama
+  - opencode
+  - claude-code
+  - any-markdown-aware-harness
+---
+
+# {project["name"]} — Project Context
+
+> **Portable project context.** Drop `AGENTS.md` into any AI tool that accepts
+> markdown context. See `README.md` for adapter instructions per tool. For small
+> local models (≤7B), use `AGENTS.compact.md` instead.
+
+## TL;DR
+
+{one_liner(project, latest, memories_doc)}
+
+---
+
+## Document Inventory
+
+{plan_index or "(no documents)"}
+
+{memory_section}{latest_section}## Cross-references
+
+- `context/claude-project-{slug}.md` — raw source project JSON
+- `context/memory.md` — full Claude project memory (if present)
+- `context/plan-latest.md` — newest plan/versioned document
+- `data/*.json` — machine-readable sidecars (devices, tasks, network)
+- `adapters/*.md` — tool-specific usage instructions
+'''
+(out / 'AGENTS.md').write_text(agents_md)
+
+# ── compact version ─────────────────────────────────────────────────────────
+compact_md = f'''---
+project: {slug}
+version: 1.0
+variant: compact
+target-models: [ollama:phi3:mini, ollama:llama3.2:1b, ollama:tinyllama, ollama:qwen2.5:3b, ollama:mistral:7b]
+approx-tokens: 600
+---
+
+# {project["name"]} — Compact Context
+
+## What this is
+{one_liner(project, latest, memories_doc)}
+
+## Source
+- **Claude project UUID:** `{uuid}`
+- **Created:** {project.get("created_at","?")[:10]}
+- **Docs:** {len(docs)}
+- **Has memory block:** {"yes" if memories_doc else "no"}
+
+## Style
+- Copy-paste-ready commands
+- Reference task numbers / phase names from the source plan
+- Be direct, acknowledge errors fast
+- For deeper detail, load `AGENTS.md` instead (full version)
+
+## Files in this bundle
+- `AGENTS.md` — full version
+- `context/` — raw source JSON, memory, plan-latest
+- `adapters/` — tool-specific usage
+- `data/` — JSON sidecars
+'''
+(out / 'AGENTS.compact.md').write_text(compact_md)
+
+# ── source provenance ──────────────────────────────────────────────────────
+(out / 'source.json').write_text(json.dumps({
+    'schema_version': '1.0',
+    'project_slug': slug,
+    'claude_project_uuid': uuid,
+    'claude_project_name': project.get('name'),
+    'extracted_at': datetime.now(timezone.utc).isoformat(),
+    'export_dir': str(export),
+    'has_memory': bool(memories_doc),
+    'doc_count': len(docs),
+    'latest_doc_filename': latest['filename'] if latest else None,
+}, indent=2))
+
+print(f'wrote AGENTS.md, AGENTS.compact.md, source.json, context/, data/')
+PY
+}
+
+# ── run extraction ───────────────────────────────────────────────────────────
+
+run_one() {
+  local uuid="$1"
+  local project_file="$EXPORT_DIR/projects/${uuid}.json"
+  [[ -f "$project_file" ]] || { echo "skip: $uuid (file not found)" >&2; return 1; }
+
+  local proj_name
+  proj_name=$(jq -r '.name // ""' "$project_file")
+  local slug="${NAME:-$(slugify "$proj_name")}"
+  [[ -n "$slug" ]] || slug="claude-project-${uuid:0:8}"
+
+  local out="$PROJECTS_DIR/$slug"
+  mkdir -p "$PROJECTS_DIR"
+
+  # detect any existing bundle (regardless of name) for this project UUID
+  # by searching both source.json and the AGENTS.md frontmatter
+  local existing=""
+  for d in "$PROJECTS_DIR"/*/; do
+    [[ -d "$d" ]] || continue
+    if grep -qF "$uuid" "$d/source.json" 2>/dev/null \
+       || grep -qF "source_uuid: $uuid" "$d/AGENTS.md" 2>/dev/null; then
+      existing="$d"
+      break
+    fi
+  done
+  if [[ -n "$existing" ]]; then
+    local existing_slug
+    existing_slug=$(basename "$existing")
+    if [[ "$existing_slug" != "$slug" ]]; then
+      echo "↻ Found existing bundle for this project at: projects/$existing_slug/" >&2
+      echo "  (auto-slug would be: projects/$slug/ — use --name to override)" >&2
+      slug="$existing_slug"
+      out="$PROJECTS_DIR/$slug"
+    fi
+  fi
+
+  if [[ -d "$out" && -f "$out/AGENTS.md" ]]; then
+    echo "↻ Bundle already exists, skipping extraction: $out"
+  else
+    echo "→ Extracting '$proj_name' → $out"
+    extract_project "$EXPORT_DIR" "$uuid" "$out" "$slug"
+  fi
+
+  # adapters/ — only write if missing (these are boilerplate + project-specific tweaks
+  # are easier to make in place; first run gets the defaults, subsequent runs keep them)
+  if [[ ! -f "$out/adapters/pi.md" ]]; then
+    cat > "$out/adapters/pi.md" <<EOF
+# Using $slug with pi (pi-coding-agent)
+
+\`pi\` reads agent/skill files from \`~/.ai/\` and project context from
+\`<project>/.ai/\`. Add an \`@\`-import to the project's \`AGENTS.md\` (or
+\`CLAUDE.md\`) that pulls in this bundle's \`AGENTS.md\`.
+
+## Per-project setup (recommended)
+
+\`\`\`bash
+mkdir -p ~/projects/$slug/.ai
+cat > ~/projects/$slug/.ai/AGENTS.md <<'MD'
+# $slug — Per-project AI context
+
+@$out/AGENTS.md
+MD
+\`\`\`
+
+## Global setup (all sessions)
+
+Append to \`~/AGENTS.md\`:
+
+\`\`\`markdown
+@$out/AGENTS.md
+\`\`\`
+EOF
+  fi
+
+  if [[ ! -f "$out/adapters/ollama.md" ]]; then
+    cat > "$out/adapters/ollama.md" <<EOF
+# Using $slug with Ollama
+
+\`\`\`bash
+ollama pull mistral:7b
+cat > /tmp/Modelfile.$slug <<'MD'
+FROM mistral:7b
+SYSTEM """\\
+@$out/AGENTS.compact.md
+"""
+PARAMETER temperature 0.3
+PARAMETER num_ctx 4096
+MD
+ollama create $slug -f /tmp/Modelfile.$slug
+ollama run $slug
+\`\`\`
+EOF
+  fi
+
+  if [[ ! -f "$out/adapters/claude-code.md" ]]; then
+    cat > "$out/adapters/claude-code.md" <<EOF
+# Using $slug with Claude Code
+
+\`\`\`bash
+cd ~/projects/$slug
+ln -s $out/AGENTS.md ./CLAUDE.md
+claude
+\`\`\`
+EOF
+  fi
+
+  # generic stub
+  if [[ ! -f "$out/adapters/generic.md" ]]; then
+    cat > "$out/adapters/generic.md" <<EOF
+# Using $slug with any other AI tool
+
+Paste the contents of \`AGENTS.compact.md\` into the tool's system prompt /
+custom instructions / context field. For tools with larger context windows,
+use \`AGENTS.md\` instead.
+
+\`\`\`bash
+cat $out/AGENTS.compact.md
+\`\`\`
+EOF
+  fi
+
+  # README + CHANGELOG if missing
+  if [[ ! -f "$out/README.md" ]]; then
+    cat > "$out/README.md" <<EOF
+# $proj_name — Portable AI Context Bundle
+
+**Source:** Claude data export, project \`$uuid\`.
+**Extracted:** $(date -u '+%Y-%m-%d').
+**Operator:** $(jq -r '.[0].full_name // "unknown"' "$EXPORT_DIR/users.json" 2>/dev/null || echo unknown).
+
+A vendor-neutral, tool-agnostic bundle of the **$proj_name** project context.
+Drop the right file into any AI tool that accepts markdown context, and it
+immediately knows your project's state, decisions, and conventions.
+
+## Files
+
+- \`AGENTS.md\` — full canonical context
+- \`AGENTS.compact.md\` — compact for ≤7B local models
+- \`context/\` — raw source (Claude project JSON, memory block, latest plan)
+- \`adapters/\` — pi, ollama, opencode, claude-code, generic
+- \`data/\` — machine-readable JSON sidecars
+- \`source.json\` — provenance metadata
+
+## Re-extract
+
+\`\`\`bash
+~/.ai/bin/claude-project-extract "$EXPORT_DIR" --uuid $uuid
+\`\`\`
+
+Idempotent. Re-run after the source changes.
+EOF
+  fi
+
+  if [[ ! -f "$out/CHANGELOG.md" ]]; then
+    cat > "$out/CHANGELOG.md" <<EOF
+# Changelog
+
+## 1.0 — $(date -u '+%Y-%m-%d')
+
+Initial extraction from Claude data export (project \`$uuid\`).
+
+- Source: \`$EXPORT_DIR\`
+- Output: \`$out\`
+EOF
+  fi
+
+  if [[ "$REGISTER" -eq 1 ]]; then
+    register_in_init "$slug" "$proj_name"
+  fi
+
+  echo "✓ Done: $out"
+}
+
+# ── init.md registration ─────────────────────────────────────────────────────
+
+register_in_init() {
+  local slug="$1" name="$2"
+
+  # Build the "Active Projects" section from scratch each time. Idempotent:
+  # the output is fully determined by the contents of $PROJECTS_DIR/.
+
+  # collect all current bundles (anything with an AGENTS.md)
+  local -a rows=() imports=()
+  for d in "$PROJECTS_DIR"/*/; do
+    [[ -d "$d" ]] || continue
+    [[ -f "$d/AGENTS.md" ]] || continue
+    local s purpose
+    s=$(basename "$d")
+    # read purpose from the existing init.md row if present, else blank
+    purpose=$(awk '/^purpose:/ {sub(/^purpose:[ ]*/,""); print; exit}' "$d/AGENTS.md" 2>/dev/null)
+    if [[ -z "$purpose" ]]; then
+      # fall back to whatever is in init.md
+      purpose=$(awk -F'|' -v slug="$s" '
+        $0 ~ "projects/"slug"/" {
+          gsub(/^ +| +$/, "", $4);
+          if ($4 != "" && $4 !~ /projects\//) print $4;
+          exit
+        }
+      ' "$INIT_MD" 2>/dev/null)
+    fi
+    purpose=${purpose:-}
+    purpose=${purpose:-}
+    # get display name from project frontmatter (fallback to slug)
+    local pname
+    pname=$(awk '/^project:/ {sub(/^project:[ ]*/,""); print; exit}' "$d/AGENTS.md" 2>/dev/null)
+    pname=${pname:-$s}
+    rows+=("| $pname | \`projects/$s/\` | $purpose |")
+    imports+=("@$PROJECTS_DIR/$s/AGENTS.md")
+  done
+
+  # strip the existing Active Projects section if present
+  local tmp
+  tmp=$(mktemp)
+  awk '
+    /^## Active Projects/ { skip = 1; next }
+    /^---$/ && skip { skip = 0; next }
+    skip { next }
+    { print }
+  ' "$INIT_MD" > "$tmp"
+
+  # append the rebuilt section
+  {
+    echo ""
+    echo "---"
+    echo ""
+    echo "## Active Projects"
+    echo ""
+    echo "Project bundles live in \`projects/<name>/\`. Each is a self-contained, portable"
+    echo "context bundle any AI harness can load (pi resolves \`@\`-imports at runtime;"
+    echo "Ollama/Open WebUI/claude-code load the same file directly — see each bundle's"
+    echo "\`adapters/\` dir)."
+    echo ""
+    echo "| Project | Bundle | Purpose |"
+    echo "|---|---|---|"
+    printf '%s\n' "${rows[@]}"
+    echo ""
+    echo "### Loading a project"
+    echo ""
+    echo "The harness that supports \`@\`-imports will resolve the reference on read."
+    echo "\`compile-ai-config\` does not auto-walk \`projects/\` — the references below are"
+    echo "preserved verbatim into \`~/AGENTS.md\`."
+    echo ""
+    printf '%s\n' "${imports[@]}"
+  } >> "$tmp"
+
+  mv "$tmp" "$INIT_MD"
+  note "registered in $INIT_MD"
+
+  if [[ -x "$COMPILE_BIN" ]]; then
+    note "regenerating ~/AGENTS.md"
+    "$COMPILE_BIN" --target=agents-md
+  fi
+}
+
+# ── dispatch ────────────────────────────────────────────────────────────────
+
+if [[ "$ALL" -eq 1 ]]; then
+  rc=0
+  for f in "$EXPORT_DIR/projects"/*.json; do
+    [[ -f "$f" ]] || continue
+    u=$(basename "$f" .json)
+    run_one "$u" || rc=$?
+  done
+  exit $rc
+fi
+
+if [[ -z "$UUID" ]]; then
+  die "specify --uuid <uuid> or --all (try --list to see options)"
+fi
+
+run_one "$UUID"

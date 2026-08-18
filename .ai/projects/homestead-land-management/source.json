@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "project_slug": "homestead-land-management",
+  "claude_project_uuid": "019e26f1-1645-75f1-866c-f30793cd1b91",
+  "claude_project_name": "Homestead Land Management",
+  "extracted_at": "2026-08-18T22:18:04.587185+00:00",
+  "export_dir": "/home/armcgrath/Documents/Personal/other/claude_data/data-c1562f5b-b11c-422f-a1bc-c8dd271c8f90-1781198536-1964baa8-batch-0000",
+  "has_memory": true,
+  "doc_count": 0,
+  "latest_doc_filename": null
+}

@@ -1,0 +1,231 @@
+#!/usr/bin/env bash
+# Extract homelab-related Claude conversations into context/conversations/
+# as individual markdown files. Idempotent: re-runs update files in place.
+#
+# Usage:
+#   claude-conversations-extract <export-dir> <out-dir> [--keywords "kw1,kw2,..."]
+#
+# Output structure (under <out-dir>/):
+#   conversations/
+#     INDEX.md           topic-grouped + chronological
+#     decisions.md       decision log extracted from conversation content
+#     YYYY-MM-DD_<slug>.md   one per conversation
+
+set -euo pipefail
+
+EXPORT_DIR="${1:-}"
+OUT_DIR="${2:-}"
+shift 2 || true
+KEYWORDS="homelab,home lab,imac,mclab,mac mini,bazzite,pihole,jellyfin,home assistant,raspberry pi,tailscale,unifi,fedora hyprland,hyprland,ollama,wazuh,prometheus,grafana,dell inspiron,seagate,rsync,fire hd,wayland,cosmic,pop_os,gh pr,intel uhd,samba,smart home,open webui,swiftfin,fully kiosk,opencanary,wireshark"
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --keywords) KEYWORDS="$2"; shift 2 ;;
+    *) echo "unknown arg: $1" >&2; exit 1 ;;
+  esac
+done
+
+[[ -n "$EXPORT_DIR" && -d "$EXPORT_DIR" ]] || { echo "usage: $0 <export-dir> <out-dir>"; exit 1; }
+[[ -n "$OUT_DIR" ]] || { echo "usage: $0 <export-dir> <out-dir>"; exit 1; }
+
+mkdir -p "$OUT_DIR/context/conversations"
+CONV_DIR="$OUT_DIR/context/conversations"
+
+EXPORT_DIR="$EXPORT_DIR" OUT_DIR="$OUT_DIR" CONV_DIR="$CONV_DIR" KEYWORDS="$KEYWORDS" python3 <<'PY'
+import json, os, re
+from pathlib import Path
+from datetime import datetime, timezone
+from collections import defaultdict
+
+export = Path(os.environ['EXPORT_DIR'])
+out    = Path(os.environ['OUT_DIR'])
+conv_dir = Path(os.environ['CONV_DIR'])
+kws    = [k.strip().lower() for k in os.environ['KEYWORDS'].split(',') if k.strip()]
+
+convs = json.loads((export / 'conversations.json').read_text())
+
+# filter to homelab-related
+# require word-boundary matches on at least one strong keyword
+STRONG_KWS = {'homelab','home lab','imac','mclab','bazzite','pihole','jellyfin',
+              'home assistant','raspberry pi','tailscale','unifi ','hyprland',
+              'ollama','wazuh','prometheus','grafana','dell inspiron','seagate',
+              'fire hd','cosmic','open webui','swiftfin','fully kiosk',
+              'opencanary'}
+# also include title-only matches (stronger signal than summary)
+TITLE_KWS = {'homelab','home lab','imac','mclab','bazzite','pihole','jellyfin',
+             'home assistant','hyprland','ollama','wazuh','prometheus','grafana',
+             'seagate','fire hd','opencanary','open webui'}
+
+def relevant(c):
+    name_l = c.get('name','').lower()
+    sum_l  = (c.get('summary') or '').lower()
+    # name match is the strongest signal
+    if any(k in name_l for k in TITLE_KWS):
+        return True
+    # require a strong keyword in the summary, word-boundary
+    for k in STRONG_KWS:
+        if re.search(r'\b' + re.escape(k) + r'\b', sum_l):
+            return True
+    return False
+
+hits = [c for c in convs if relevant(c)]
+hits.sort(key=lambda c: c.get('created_at',''))
+
+print(f'Found {len(hits)} relevant conversations')
+
+def slugify(s):
+    s = re.sub(r'[^a-z0-9]+', '-', s.lower()).strip('-')
+    return s[:50] or 'untitled'
+
+def msg_text(m):
+    # prefer 'text' field if non-empty
+    t = m.get('text') or ''
+    if t.strip():
+        return t
+    # else try content blocks
+    parts = []
+    for blk in m.get('content') or []:
+        if blk.get('type') == 'text':
+            parts.append(blk.get('text',''))
+    return '\n'.join(parts)
+
+# group by topic for the index
+TOPIC_MAP = {
+    'imac':         ['imac','mac mini','shutdown hang','apple photos','icloud','high sierra','sequoia'],
+    'pi':           ['pi-hole','pihole','raspberry pi','tailscale','unifi'],
+    'dell':         ['dell inspiron','inspiron','fedora','hyprland','nvidia','cosmic','pop!_os','wayland'],
+    'surface':      ['surface pro','ops','grafana','wazuh','opencanary','ansible'],
+    'jellyfin':     ['jellyfin','swiftfin','roku','fire stick','ps4','ps5','bravia','streaming'],
+    'ha':           ['home assistant','fire hd','fully kiosk','wall mount','dashboard'],
+    'llm':          ['ollama','open webui','mistral','llama','phi3','openrouter','opencode'],
+    'nas':          ['rsync','scp','samba','nas','backup','seagate','photos download','icloud photos'],
+    'net':          ['unifi','cgnat','us mobile','derp','relay'],
+    'mclab-plan':   ['homelab','home lab','mclab','mac home lab','homelab plan','homelab summary'],
+    'general':      []
+}
+
+def topic_for(c):
+    text = (c.get('name','') + ' ' + c.get('summary','')).lower()
+    for topic, keys in TOPIC_MAP.items():
+        if any(k in text for k in keys):
+            return topic
+    return 'general'
+
+# write per-conversation markdown
+written = []
+for c in hits:
+    d = c.get('created_at','')[:10]
+    s = slugify(c.get('name') or 'untitled')
+    fname = f'{d}_{s}.md'
+    fpath = conv_dir / fname
+    msgs = c.get('chat_messages', [])
+    body = [
+        f'# {c.get("name","(no name)")}',
+        '',
+        f'**Date:** {d}',
+        f'**Messages:** {len(msgs)}',
+        f'**UUID:** `{c.get("uuid","")}`',
+        '',
+    ]
+    if c.get('summary'):
+        body += ['## Summary', '', c['summary'], '']
+    body += ['## Conversation', '']
+    for m in msgs:
+        sender = m.get('sender','?')
+        text = msg_text(m)
+        if not text.strip(): continue
+        body += [f'### {sender} — {m.get("created_at","")[:19]}', '', text, '']
+    fpath.write_text('\n'.join(body))
+    written.append((c, fname, topic_for(c)))
+
+print(f'Wrote {len(written)} conversation files')
+
+# ── INDEX.md ──────────────────────────────────────────────────────────────
+by_topic = defaultdict(list)
+for c, fname, topic in written:
+    by_topic[topic].append((c, fname))
+
+idx = ['# Homelab Conversations — Index', '',
+       f'**Source:** `memories.json` and `conversations.json` from Claude data export',
+       f'**Generated:** {datetime.utcnow().strftime("%Y-%m-%d")}',
+       f'**Total:** {len(written)} conversations, 2026-01-25 → {written[-1][0].get("created_at","")[:10]}',
+       '',
+       '## By topic', '']
+for topic in TOPIC_MAP.keys():
+    items = by_topic.get(topic, [])
+    if not items: continue
+    idx.append(f'### {topic} ({len(items)})')
+    idx.append('')
+    for c, fname in sorted(items, key=lambda x: x[0].get('created_at','')):
+        d = c.get('created_at','')[:10]
+        n = c.get('name','')
+        nm = len(c.get('chat_messages',[]))
+        idx.append(f'- **{d}** — [{n}]({fname}) ({nm} msgs)')
+    idx.append('')
+
+idx += ['## Chronological', '']
+for c, fname, _ in written:
+    d = c.get('created_at','')[:10]
+    n = c.get('name','')
+    nm = len(c.get('chat_messages',[]))
+    idx.append(f'- **{d}** — [{n}]({fname}) ({nm} msgs)')
+
+(conv_dir / 'INDEX.md').write_text('\n'.join(idx))
+print(f'Wrote INDEX.md')
+
+# ── decisions.md ──────────────────────────────────────────────────────────
+# Heuristic: find messages where assistant says "decision", "decided",
+# "going with", "settled on", "agreed", or user asks "should I" / "what do you think"
+# This is intentionally loose — it surfaces the decision points, the human
+# is expected to verify.
+
+DECISION_PATTERNS = [
+    r'\bdecision[: ]', r'\bdecided\b', r'\bgoing with\b', r"\bgoing to go with\b",
+    r'\bsettled on\b', r'\bchose\b', r'\bchose to\b', r'\brecommend\b',
+    r'\bwe should\b', r"\blet's go with\b", r'\bpivot\b', r'\bswitching to\b',
+    r'\buse\b', r'\binstead\b', r'\brather than\b', r'\bplan[: ]', r'\bnext step\b',
+    r'\bgo ahead\b', r'\bsounds good\b', r'\bagreed\b', r'\bwe\'ll\b', r'\bwe will\b',
+]
+
+def is_decision(text):
+    t = text.lower()
+    return any(re.search(p, t) for p in DECISION_PATTERNS)
+
+decisions = []
+for c, fname, topic in written:
+    msgs = c.get('chat_messages',[])
+    for i, m in enumerate(msgs):
+        sender = m.get('sender')
+        text = msg_text(m)
+        if sender == 'assistant' and text and is_decision(text):
+            # take just the first 1-2 sentences
+            sentences = re.split(r'(?<=[.!?])\s+', text.strip())[:2]
+            excerpt = ' '.join(sentences).strip()
+            if len(excerpt) > 30 and len(excerpt) < 400:
+                decisions.append((c.get('created_at','')[:10], c.get('name',''), fname, excerpt, topic))
+
+dec_md = ['# Homelab — Decisions Log', '',
+          'Extracted from conversation content. **Heuristic** — surfacing any',
+          'message where the assistant used decision-language. Verify before trusting.',
+          '',
+          f'**Total flagged:** {len(decisions)}', '']
+
+# group by topic
+by_t = defaultdict(list)
+for d in decisions:
+    by_t[d[4]].append(d)
+
+for topic in sorted(by_t.keys()):
+    items = by_t[topic]
+    dec_md += [f'## {topic}', '']
+    for date, name, fname, excerpt, _ in items:
+        dec_md += [f'### {date} — [{name}]({fname})', '', '> ' + excerpt.replace('\n', '\n> '), '']
+
+(conv_dir / 'decisions.md').write_text('\n'.join(dec_md))
+print(f'Wrote decisions.md ({len(decisions)} flagged)')
+PY
+
+echo "Done. Output: $CONV_DIR/"
+ls "$CONV_DIR/" | head -10
+echo "..."
+echo "$(ls "$CONV_DIR/" | wc -l) total files"

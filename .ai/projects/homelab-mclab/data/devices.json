@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.0",
+  "project": "mclab-homelab",
+  "generated": "2026-05-01",
+  "devices": [
+    {
+      "id": "imac",
+      "name": "iMac 27\" (Mid-2011)",
+      "model": "A1312 / MD063LL/A",
+      "serial": "D25FN07VDMW8",
+      "role": "primary_server",
+      "current_os": "macOS High Sierra 10.13.6",
+      "target_os": "Debian 12 (Bookworm)",
+      "status": "reimage_pending",
+      "status_emoji": "🟡",
+      "cpu": "Intel Core i7 3.4 GHz",
+      "ram_gb": 12,
+      "ram_max_gb": 32,
+      "ram_type": "DDR3 1333 MHz",
+      "ram_slots": 4,
+      "gpu": "AMD Radeon HD 6970M 1024 MB",
+      "internal_storage": "1 TB SATA HDD",
+      "external_storage": "2 TB Seagate USB at /mnt/media",
+      "smart_status": "verified",
+      "known_issues": [
+        "Shutdown hang (black screen, mouse only) — GPU/driver, not disk. Resolves on Linux."
+      ]
+    },
+    {
+      "id": "pi4",
+      "name": "Raspberry Pi 4 (8GB)",
+      "model": "Pi 4 B",
+      "role": "network_services",
+      "current_os": "Raspberry Pi OS",
+      "target_os": "Raspberry Pi OS (no change)",
+      "status": "online",
+      "status_emoji": "✅",
+      "services": ["pihole", "tailscale"]
+    },
+    {
+      "id": "dell",
+      "name": "Dell Inspiron 15 7573 (2017)",
+      "model": "7573",
+      "role": "dev_laptop",
+      "current_os": "Fedora 43 + Hyprland 0.54.3 (Wayland)",
+      "target_os": "Fedora 43 (no change)",
+      "status": "complete",
+      "status_emoji": "✅",
+      "cpu": "Intel Core i5-8250U (4C/8T, 1.60 GHz base, 3.40 GHz boost)",
+      "ram_gb": 8,
+      "ram_max_gb": 32,
+      "ram_type": "DDR4 (2x4 GB SO-DIMM)",
+      "gpu": "Intel UHD 620 (no discrete GPU)",
+      "storage": {
+        "slot_1": "1.8 TB SATA HDD (OS installed)",
+        "slot_2": "empty — NVMe upgrade path"
+      },
+      "display_manager": "SDDM",
+      "encryption": "LUKS full disk",
+      "installed": [
+        "Neovim 0.12.1 (manual binary — Fedora repos on 0.11.6)",
+        "Ghostty 1.3.1",
+        "tmux",
+        "wl-clipboard (daemonized)",
+        "Go", "cargo", "stylua", "prettier", "pint",
+        "gopls", "intelephense",
+        "dotfiles from github.com/aaronrmcgrath/dotfiles (bare repo)"
+      ],
+      "llm_local": "CPU-only small models (phi3:mini, llama3.2:1b, tinyllama, qwen2.5:3b)"
+    },
+    {
+      "id": "surface",
+      "name": "Surface Pro 1 (2013)",
+      "model": "1514",
+      "role": "ops_terminal",
+      "current_os": "Windows 10",
+      "target_os": "Debian 12 (Bookworm)",
+      "status": "install_pending",
+      "status_emoji": "🟡",
+      "cpu": "Intel Core i5-3317U (2C/4T, up to 2.6 GHz)",
+      "ram_gb": 4,
+      "ram_upgradeable": false,
+      "storage": "128 GB SSD",
+      "planned_services": ["grafana", "wazuh-agent", "opencanary", "ansible"],
+      "ram_budget_estimate_gb": 1.2,
+      "known_issues": [
+        "Wi-Fi (Marvell AVASTAR) may need firmware; USB dongle fallback",
+        "Disable Secure Boot before install",
+        "4 GB RAM is non-upgradeable"
+      ]
+    },
+    {
+      "id": "mba",
+      "name": "MacBook Air (2015)",
+      "model": "MacBook Air",
+      "role": "kids_machine_tbd",
+      "current_os": "macOS Monterey (end of support)",
+      "target_os": "TBD — Zorin OS or Linux Mint",
+      "status": "decision_open",
+      "status_emoji": "🟡"
+    },
+    {
+      "id": "firehd-1",
+      "name": "Amazon Fire HD 8 (8th Gen, 2018) #1",
+      "model": "Fire HD 8",
+      "role": "ha_dashboard",
+      "current_os": "Fire OS (stock)",
+      "target_os": "Fire OS + Fully Kiosk Browser",
+      "status": "setup_pending",
+      "status_emoji": "🟡"
+    },
+    {
+      "id": "firehd-2",
+      "name": "Amazon Fire HD 8 (8th Gen, 2018) #2",
+      "model": "Fire HD 8",
+      "role": "ha_dashboard",
+      "current_os": "Fire OS (stock)",
+      "target_os": "Fire OS + Fully Kiosk Browser",
+      "status": "setup_pending",
+      "status_emoji": "🟡"
+    },
+    {
+      "id": "udr7",
+      "name": "UniFi Dream Router 7",
+      "model": "UDR7",
+      "role": "router",
+      "current_os": "UniFi OS",
+      "status": "online",
+      "status_emoji": "✅"
+    }
+  ],
+  "network": {
+    "router": "udr7",
+    "dns": "pi-hole on pi4",
+    "vpn": "Tailscale (exit nodes + mesh)",
+    "carrier": "US Mobile (CGNAT — forces DERP relay on cellular)"
+  }
+}

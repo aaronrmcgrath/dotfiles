@@ -1,0 +1,120 @@
+{
+  "schema_version": "1.0",
+  "project": "mclab-homelab",
+  "generated": "2026-05-01",
+  "source": "homelab-plan-v8.md",
+  "phases": [
+    {
+      "id": "phase-0",
+      "name": "Pre-flight",
+      "tasks": [
+        {"id": 1, "title": "Reconnect Pi 4 to Unifi network", "status": "done"},
+        {"id": 2, "title": "Diagnose iMac HDD", "status": "done", "note": "SMART verified — healthy"},
+        {"id": 3, "title": "Back up iMac (rsync Docs, Photos, Desktop to Seagate on Pi)", "status": "todo"},
+        {"id": 4, "title": "Install Debian 12 (Bookworm) on iMac — fresh wipe", "status": "todo"}
+      ]
+    },
+    {
+      "id": "phase-1",
+      "name": "iMac Server Setup",
+      "tasks": [
+        {"id": 5, "title": "SSH + Tailscale on iMac", "status": "todo"},
+        {"id": 6, "title": "Docker + Docker Compose", "status": "todo"},
+        {"id": 7, "title": "Mount external Seagate at /mnt/media", "status": "todo"},
+        {"id": 8, "title": "Deploy Jellyfin via Docker (point at /mnt/media)", "status": "todo"},
+        {"id": 9, "title": "Begin ripping DVD/Blu-ray collection", "status": "todo"}
+      ]
+    },
+    {
+      "id": "phase-2",
+      "name": "Streaming Clients",
+      "tasks": [
+        {"id": 10, "title": "Install Swiftfin on iPhone + iPad", "status": "todo"},
+        {"id": 11, "title": "Install Jellyfin app on PS5 + Sony Bravia", "status": "todo"},
+        {"id": 12, "title": "~Replace bedroom Roku~ — iMac handles transcoding", "status": "deferred"}
+      ]
+    },
+    {
+      "id": "phase-3",
+      "name": "Home Assistant",
+      "tasks": [
+        {"id": 13, "title": "Deploy Home Assistant via Docker on iMac", "status": "todo"},
+        {"id": 14, "title": "Set up Fire HD 8 tablets (Fully Kiosk APK)", "status": "todo"},
+        {"id": 15, "title": "Build basic HA dashboard", "status": "todo"},
+        {"id": 16, "title": "Wall mount Fire HD 8 tablets", "status": "todo"}
+      ]
+    },
+    {
+      "id": "phase-4",
+      "name": "Dell Dev Machine",
+      "tasks": [
+        {"id": 17, "title": "Confirm Dell storage: 1.8 TB SATA HDD (slot 1), slot 2 empty", "status": "done"},
+        {"id": 18, "title": "Confirm distro: Fedora 43 + Hyprland", "status": "done", "note": "pivoted from Pop!_OS"},
+        {"id": 19, "title": "Install Fedora 43 on Dell", "status": "done"},
+        {"id": 20, "title": "Install Hyprland + SDDM on Wayland", "status": "done"},
+        {"id": 21, "title": "Set Ghostty as default terminal", "status": "done"},
+        {"id": 22, "title": "Install Neovim 0.12.1 (manual binary)", "status": "done"},
+        {"id": 23, "title": "Install wl-clipboard + auto-start in shell config", "status": "done"},
+        {"id": 24, "title": "Dev toolchain (Go, cargo, stylua, prettier, pint, gopls, intelephense)", "status": "done"},
+        {"id": 25, "title": "Clone dotfiles from github.com/aaronrmcgrath/dotfiles", "status": "done"},
+        {"id": 26, "title": "Optional NVMe SSD for slot 2 (OS/project separation)", "status": "todo", "optional": true}
+      ]
+    },
+    {
+      "id": "phase-5",
+      "name": "NAS + Backups",
+      "tasks": [
+        {"id": 27, "title": "Set up Samba on iMac for local NAS", "status": "todo"},
+        {"id": 28, "title": "Encrypted offsite backup (quarterly rotation)", "status": "todo"}
+      ]
+    },
+    {
+      "id": "phase-6",
+      "name": "Decouple from Apple",
+      "tasks": [
+        {"id": 29, "title": "Deploy Immich for self-hosted photo library", "status": "todo"},
+        {"id": 30, "title": "Deploy Navidrome for self-hosted music", "status": "todo"},
+        {"id": 31, "title": "Evaluate Nextcloud for documents/files", "status": "todo"},
+        {"id": 32, "title": "Assess Apple One subscription", "status": "todo"}
+      ]
+    },
+    {
+      "id": "phase-7",
+      "name": "Surface Pro 1: Ops & Security Stack",
+      "tasks": [
+        {"id": 33, "title": "Disable Secure Boot on Surface Pro 1", "status": "todo"},
+        {"id": 34, "title": "Install Debian 12 on Surface Pro 1", "status": "todo"},
+        {"id": 35, "title": "Fix Wi-Fi (Marvell AVASTAR firmware) — USB dongle fallback", "status": "todo"},
+        {"id": 36, "title": "Install Tailscale on Surface Pro 1", "status": "todo"},
+        {"id": 37, "title": "Deploy Prometheus on iMac + configure exporters", "status": "todo"},
+        {"id": 38, "title": "Deploy Wazuh Server on iMac via Docker", "status": "todo"},
+        {"id": 39, "title": "Install Wazuh Agent on Surface Pro 1", "status": "todo"},
+        {"id": 40, "title": "Install Grafana on Surface Pro 1 — connect to iMac Prometheus", "status": "todo"},
+        {"id": 41, "title": "Deploy opencanary on Surface Pro 1 — configure HA alerts", "status": "todo"},
+        {"id": 42, "title": "Install Ansible on Surface Pro 1 — write playbooks for iMac + Pi + Dell", "status": "todo"},
+        {"id": 43, "title": "Build Grafana ops dashboard", "status": "todo"},
+        {"id": 44, "title": "Configure touchscreen kiosk mode (optional)", "status": "todo", "optional": true}
+      ]
+    },
+    {
+      "id": "phase-8",
+      "name": "Local LLM via Ollama",
+      "tasks": [
+        {"id": 45, "title": "Install Ollama on iMac", "status": "todo"},
+        {"id": 46, "title": "Pull Mistral:7B model (ollama pull mistral:7b)", "status": "todo"},
+        {"id": 47, "title": "Configure Ollama to listen on Tailscale interface (OLLAMA_HOST=0.0.0.0)", "status": "todo"},
+        {"id": 48, "title": "Deploy Open WebUI via Docker", "status": "todo"},
+        {"id": 49, "title": "Configure OpenRouter API key in Open WebUI", "status": "todo"},
+        {"id": 50, "title": "Test access from iPhone + other Tailscale devices", "status": "todo"}
+      ]
+    }
+  ],
+  "summary": {
+    "total": 50,
+    "done": 10,
+    "todo": 38,
+    "deferred": 1,
+    "optional": 2,
+    "next_block": "Phase 0: finish iMac backup + Debian install, then Phase 1 server setup"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "project_slug": "cosmic-solitaire",
+  "claude_project_uuid": "019da197-01a0-7172-957c-736ca8dfaafe",
+  "claude_project_name": "Cosmic-Solitaire",
+  "extracted_at": "2026-08-18T22:22:21.878195+00:00",
+  "export_dir": "/home/armcgrath/Documents/Personal/other/claude_data/data-c1562f5b-b11c-422f-a1bc-c8dd271c8f90-1781198536-1964baa8-batch-0000",
+  "has_memory": true,
+  "doc_count": 0,
+  "latest_doc_filename": null
+}
