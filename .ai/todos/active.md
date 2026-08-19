@@ -25,6 +25,19 @@ status: active
 - [x] Add defense-in-depth gitignore entries (gh tokens, gpg keys, GPG, .pem/.key, Tailscale state, full Claude Code local state)
 - *Skipped:* Tailscale+Syncthing for cross-device project bundle sync — mentioned, deferred (can be added as a Phase 9 to McLab later)
 
+**#4 — Model landscape: cheapest/free, open-source, best, use cases** ✅
+- [x] Identified MiniMax-M3 as the user's current pi default (Chinese AI company, frontier)
+- [x] Cross-referenced Claude convs 138 & 143 for prior model research
+- [x] Top 5 general + 5 categories with Hosted + Local columns
+- [x] Real pricing from this universe (DeepSeek V3.2, Claude Sonnet 4.6, etc.)
+- [x] $15-20/mo budget projection (~$8-12 realistic)
+- [x] Saved to `~/.ai/todos/model-landscape-2026-08-18.md`
+- [x] Added **multimodal section** (vision: MiniMax-M3/GPT-4o/Gemini 2.5 Pro, Qwen2-VL-7B local; audio: Gemini 2.5 Pro, Whisper local)
+- [x] Added **disclaimer** at top: research only, not tested, re-visit quarterly
+- [x] Added **Test log** section at bottom for the user to fill in as they go
+- [x] Updated homelab `AGENTS.md` "Cost-conscious AI tooling" to point at the new doc
+- *Skipped:* Update `commands/openrouter-status.md` — kept minimal (it's just a credit-check command, not a model-recommendation surface)
+
 ## Pending
 
 **#2 — Clean up homelab + history-tracking**
@@ -46,19 +59,6 @@ status: active
   - Linux compatibility notes (Wayland, drivers, anti-cheat)
   - Form factors (mid-tower, SFF, ITX)
   - Cooling, PSU, case considerations
-
-**#4 — Model landscape: cheapest/free, open-source, best, use cases** ✅
-- [x] Identified MiniMax-M3 as the user's current pi default (Chinese AI company, frontier)
-- [x] Cross-referenced Claude convs 138 & 143 for prior model research
-- [x] Top 5 general + 5 categories with Hosted + Local columns
-- [x] Real pricing from this universe (DeepSeek V3.2, Claude Sonnet 4.6, etc.)
-- [x] $15-20/mo budget projection (~$8-12 realistic)
-- [x] Saved to `~/.ai/todos/model-landscape-2026-08-18.md`
-- [x] Added **multimodal section** (vision: MiniMax-M3/GPT-4o/Gemini 2.5 Pro, Qwen2-VL-7B local; audio: Gemini 2.5 Pro, Whisper local)
-- [x] Added **disclaimer** at top: research only, not tested, re-visit quarterly
-- [x] Added **Test log** section at bottom for the user to fill in as they go
-- [x] Updated homelab `AGENTS.md` "Cost-conscious AI tooling" to point at the new doc
-- *Skipped:* Update `commands/openrouter-status.md` — kept minimal (it's just a credit-check command, not a model-recommendation surface)
 
 **#5 — New projects using the extraction pattern**
 - [ ] **Truck camper** (likely needs vehicle specs, build plans, weight/budget
