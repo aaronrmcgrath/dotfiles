@@ -8,7 +8,7 @@ status: active
 # Active Todo — 2026-08-18
 
 > **Cross-session todo list.** Read at the start of any pi session.
-> Currently working on item 1. Update as items complete.
+> Most recent work: #2 (homelab cleanup). Update as items complete.
 
 ## Currently in progress
 
@@ -40,9 +40,9 @@ status: active
 
 ## Pending
 
-**#2 — Clean up homelab + history-tracking**
-- [ ] Review McLab bundle for stale content
-- [ ] Confirm per-bundle local git is being used (`git log` in each)
+**#2 — Clean up homelab + history-tracking** (partial — review done, strategy pending)
+- [x] Review McLab bundle for stale content (2026-08-18: Dell Hyprland/kernel/RAM/local models/Tailscale refreshed; README + tasks.json summary synced)
+- [x] Confirm per-bundle local git is being used (`git log` in each) — all 8 bundles have 1+ commits; homelab-mclab has 5 (most active)
 - [ ] Decide on history-tracking strategy going forward:
   - Option A: rely on parent dotfiles history (simple, lower-fidelity)
   - Option B: per-bundle local git (in place — works, but submodule-aware commits are awkward)
