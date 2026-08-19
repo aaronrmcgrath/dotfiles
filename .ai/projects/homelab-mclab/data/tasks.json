@@ -1,8 +1,10 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "project": "mclab-homelab",
   "generated": "2026-05-01",
+  "last_updated": "2026-08-18",
   "source": "homelab-plan-v8.md",
+  "source_status": "v8 still canonical — no plan bump required this update",
   "phases": [
     {
       "id": "phase-0",
@@ -111,10 +113,13 @@
   ],
   "summary": {
     "total": 50,
-    "done": 10,
+    "done": 11,
     "todo": 38,
     "deferred": 1,
     "optional": 2,
-    "next_block": "Phase 0: finish iMac backup + Debian install, then Phase 1 server setup"
+    "phases_complete": ["phase-4 (Dell dev machine)"],
+    "phases_in_progress": ["phase-0 (iMac reimage)"],
+    "next_block": "Phase 0: finish iMac backup + Debian install, then Phase 1 server setup",
+    "last_reviewed": "2026-08-18 — no task status changes; only Dell hardware/network section refreshed"
   }
 }

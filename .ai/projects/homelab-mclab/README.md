@@ -2,6 +2,7 @@
 
 **Source:** Claude data export (project `019d4b5d-...`).
 **Generated:** 2026-05-01.
+**Last updated:** 2026-08-18 (Dell hardware + network refresh; no task status changes).
 **Operator:** Aaron.
 
 A vendor-neutral, tool-agnostic bundle of the McGrath home lab project context.
@@ -79,3 +80,11 @@ When the homelab plan changes:
 4. Update `data/tasks.json` and `data/devices.json`
 
 See `adapters/generic.md` for the full update checklist.
+
+## Recent updates
+
+- **2026-08-18** — Homelab cleanup. Dell section refreshed
+  (Hyprland 0.56.2, kernel 7.1.8, RAM verified, Tailscale active,
+  local Ollama models updated with strikethrough history). Network
+  diagram + `data/devices.json` synced. No task status changes;
+  iMac storage decision unchanged.
