@@ -42,21 +42,36 @@
       "name": "Dell Inspiron 15 7573 (2017)",
       "model": "7573",
       "role": "dev_laptop",
-      "current_os": "Fedora 43 + Hyprland 0.54.3 (Wayland)",
+      "current_os": "Fedora 43 + Hyprland 0.56.2 (Wayland)",
       "target_os": "Fedora 43 (no change)",
+      "kernel": "7.1.8-100.fc43.x86_64",
       "status": "complete",
       "status_emoji": "✅",
+      "last_updated": "2026-08-18",
       "cpu": "Intel Core i5-8250U (4C/8T, 1.60 GHz base, 3.40 GHz boost)",
       "ram_gb": 8,
       "ram_max_gb": 32,
-      "ram_type": "DDR4 (2x4 GB SO-DIMM)",
+      "ram_type": "DDR4-2400 (2x 4 GB SODIMM, SK Hynix HMA851S6AFR6N-UH, 1.2V)",
+      "ram_part": "HMA851S6AFR6N-UH",
       "gpu": "Intel UHD 620 (no discrete GPU)",
       "storage": {
-        "slot_1": "1.8 TB SATA HDD (OS installed)",
-        "slot_2": "empty — NVMe upgrade path"
+        "slot_1": "1.8 TB SATA HDD (LUKS → btrfs, label fedora)",
+        "slot_2": "empty — NVMe upgrade path (optional, deferred)"
       },
       "display_manager": "SDDM",
-      "encryption": "LUKS full disk",
+      "wm": "Hyprland 0.56.2 (Wayland)",
+      "encryption": "LUKS full disk (sda3 → btrfs /home)",
+      "tailscale": {
+        "active": true,
+        "interface": "tailscale0",
+        "ip": "100.108.6.87"
+      },
+      "battery": {
+        "model": "DELL CYMGM78",
+        "design_wh": 41.99,
+        "full_wh": 32.34,
+        "health_pct": 77
+      },
       "installed": [
         "Neovim 0.12.1 (manual binary — Fedora repos on 0.11.6)",
         "Ghostty 1.3.1",
@@ -64,9 +79,25 @@
         "wl-clipboard (daemonized)",
         "Go", "cargo", "stylua", "prettier", "pint",
         "gopls", "intelephense",
+        "Hyprland 0.56.2 + waybar + hyprpaper + swaylock",
         "dotfiles from github.com/aaronrmcgrath/dotfiles (bare repo)"
       ],
-      "llm_local": "CPU-only small models (phi3:mini, llama3.2:1b, tinyllama, qwen2.5:3b)"
+      "llm_local": {
+        "current": [
+          "qwen2.5-coder:1.5b-fast",
+          "qwen2.5-coder:1.5b",
+          "qwen2.5-coder:7b",
+          "llama3.2:3b"
+        ],
+        "previous_strikethrough": [
+          "phi3:mini",
+          "llama3.2:1b",
+          "tinyllama",
+          "qwen2.5:3b"
+        ],
+        "source_of_truth": "~/.pi/agent/models.json",
+        "constraints": "CPU-only — small models only; heavy models via Tailscale to iMac (planned, Phase 8)"
+      }
     },
     {
       "id": "surface",

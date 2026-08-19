@@ -81,18 +81,29 @@ dependency, keep Apple ecosystem for daily mobile use.
 ### Dell Inspiron 15 7573 (2017) — Dev Laptop ✅
 
 - **CPU:** Intel Core i5-8250U (4C/8T, 1.60 GHz base, 3.40 GHz boost)
-- **RAM:** 8 GB DDR4 (2×4 GB, upgradeable to 32 GB)
+- **RAM:** 8 GB DDR4-2400 (2× 4 GB SK Hynix HMA851S6AFR6N-UH, max 32 GB)
 - **GPU:** Intel UHD 620 only (no discrete — earlier MX130 assumption was wrong)
-- **Storage:** 1.8 TB SATA HDD (slot 1, OS) + empty NVMe slot (slot 2)
-- **OS:** Fedora 43 + Hyprland 0.54.3 (Wayland) + SDDM
+- **Storage:** 1.8 TB SATA HDD (slot 1, OS, LUKS → btrfs) + empty NVMe slot (slot 2)
+- **OS:** Fedora 43 + Hyprland 0.56.2 (Wayland) + SDDM, kernel 7.1.8
 - **Full disk encryption enabled**
+- **Tailscale:** active (mesh IP 100.108.6.87)
 
 **Installed:** Neovim 0.12.1 (manual binary), Ghostty 1.3.1, tmux, wl-clipboard,
 Go, cargo, stylua, prettier, pint, gopls, intelephense, dotfiles (bare git repo
 from github.com/aaronrmcgrath/dotfiles).
 
-**LLM on Dell:** CPU-only — small models only (`phi3:mini`, `llama3.2:1b`,
-`tinyllama`, `qwen2.5:3b`). Heavy models served from iMac via Tailscale.
+**LLM on Dell:** CPU-only — small models only. **Current install** (see
+`~/.pi/agent/models.json` for source of truth):
+- `qwen2.5-coder:1.5b-fast` (ctx 2k, max 1k) — autocomplete only
+- `qwen2.5-coder:1.5b` (ctx 32k, max 2k)
+- `qwen2.5-coder:7b` (ctx 32k, max 2k) — best local ceiling
+- `llama3.2:3b` (ctx 8k, max 2k)
+
+~~Previously installed:~~ ~~`phi3:mini`~~, ~~`llama3.2:1b`~~, ~~`tinyllama`~~,
+~~`qwen2.5:3b`~~. (Kept as strikethrough for diff/audit history; see
+`~/.pi/agent/models.json` for what is *actually* pulled.)
+
+Heavy models served from iMac via Tailscale (planned, Phase 8).
 
 ### Surface Pro 1 (2013, Model 1514) — Ops Terminal (planned)
 
@@ -121,16 +132,25 @@ from github.com/aaronrmcgrath/dotfiles).
 Internet
 └── UniFi Dream Router 7 (UDR7)
     ├── Pi 4 (Pi-hole DNS → all devices) ✅
-    ├── Pi 4 (Tailscale) ✅
+    │   └── Tailscale ✅ (100.118.139.128, active; direct via LAN)
     ├── iMac (Jellyfin, HA, Samba, Immich, Wazuh Server, Prometheus,
     │          Ollama, Open WebUI, OpenRouter bridge)
     │   └── /mnt/media → 2 TB Seagate USB
     ├── Surface Pro 1 (Grafana, Wazuh agent, opencanary, Ansible)
-    ├── Dell (dev machine — Fedora 43 + Hyprland) ✅
+    ├── Dell (dev machine — Fedora 43 + Hyprland 0.56.2) ✅
+    │   └── Tailscale ✅ (100.108.6.87)
     ├── Fire HD ×2 (HA dashboards on WiFi)
     └── Streaming clients (PS5, PS4, Sony Bravia, Fire Stick)
 
-Tailscale mesh:
+Tailscale mesh (current nodes, 2026-08-18):
+    Pi 4         100.118.139.128  ✅ active; direct (LAN)
+    Dell         100.108.6.87     ✅ online
+    iMac         (planned, post-reimage)
+    Surface      (planned, post-install)
+    iPhone       (offline at last check)
+    MacBook Air  (offline, last seen ~78d ago)
+
+Mesh routing notes:
     iPhone → Ollama/Open WebUI on iMac
     Surface → Ollama on iMac
     Dell → Ollama on iMac (heavy) / local CPU (light)
