@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/home/armcgrath/.local/bin/mempalace --palace /home/armcgrath/.mempalace/palace hook run --hook stop --harness claude-code"
+            "command": "$HOME/.local/bin/mempalace --palace $HOME/.mempalace/palace hook run --hook stop --harness claude-code"
           }
         ]
       }
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "/home/armcgrath/.local/bin/mempalace --palace /home/armcgrath/.mempalace/palace hook run --hook precompact --harness claude-code"
+            "command": "$HOME/.local/bin/mempalace --palace $HOME/.mempalace/palace hook run --hook precompact --harness claude-code"
           }
         ]
       }

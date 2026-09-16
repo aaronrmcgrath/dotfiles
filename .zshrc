@@ -104,7 +104,7 @@ export PATH="$HOME/.config/composer/vendor/bin:$PATH"
 precmd() { print -rn -- $'\e[2 q' }
 
 # opencode
-export PATH=/home/armcgrath/.opencode/bin:$PATH
+export PATH=$HOME/.opencode/bin:$PATH
 
 export OLLAMA_HOST=localhost:11434
 
