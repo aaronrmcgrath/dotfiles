@@ -57,5 +57,3 @@ chars = "\u001B\r"
 
 [general]
 live_config_reload = true
-
-[terminal]
