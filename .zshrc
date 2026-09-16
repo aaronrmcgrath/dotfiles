@@ -38,7 +38,6 @@ plugins=(
     aliases
     battery
     fzf
-    chucknorris
 )
 
 [[ "$OSTYPE" == "darwin"* ]] && plugins+=(brew)
@@ -58,6 +57,11 @@ fi
 
 # fastfetch on shell start
 command -v fastfetch &>/dev/null && fastfetch
+
+export EDITOR=nvim
+export VISUAL=nvim
+
+export GOTOOLCHAIN=auto
 
 # ALIASES
 alias v="nvim +Exp"
@@ -91,3 +95,18 @@ export PATH="$HOME/.local/bin:$PATH"
 
 # mempalace — disable ChromaDB telemetry
 export ANONYMIZED_TELEMETRY=False
+export MEMPALACE_PALACE_PATH="$HOME/.mempalace/palace"
+export PATH=$HOME/.npm-global/bin:$PATH
+export PATH="$HOME/.cargo/bin:$PATH"
+export PATH="$HOME/.config/composer/vendor/bin:$PATH"
+
+# Set block cursor (like nvim/tmux)
+precmd() { print -rn -- $'\e[2 q' }
+
+# opencode
+export PATH=/home/armcgrath/.opencode/bin:$PATH
+
+export OLLAMA_HOST=localhost:11434
+
+
+

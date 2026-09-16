@@ -13,6 +13,7 @@ My personal dotfiles managed using a bare Git repository. This approach keeps co
 - [Daily Usage](#daily-usage)
 - [Adding Files and Directories](#adding-files-and-directories)
 - [AI Config Layer](#ai-config-layer)
+- [Fedora + Hyprland Setup](#fedora--hyprland-setup)
 - [Important Notes](#important-notes)
 - [Troubleshooting](#troubleshooting)
 
@@ -33,16 +34,29 @@ Install these before setting up on a new machine.
 > brew install git tmux fzf fortune
 > ```
 
-> **Linux (Ubuntu/Pop!_OS):**
+> **Linux (Ubuntu/Pop!_OS/Debian):**
 > ```bash
 > sudo apt install -y git zsh tmux fzf fortune-mod python3-venv
+> ```
+
+> **Linux (Fedora):**
+> ```bash
+> sudo dnf install -y git zsh tmux fzf fortune-mod python3
+> ```
+
+> **Linux (CachyOS / Arch):**
+> ```bash
+> sudo pacman -S --needed git zsh tmux fzf fortune-mod python
+> # yay can also be used if preferred
 > ```
 
 ### Neovim
 
 > **macOS:** `brew install neovim` (stays current)
 
-> **Linux:** `apt install neovim` gives v0.9.5 — too old. Install via AppImage instead:
+> **Linux (CachyOS / Fedora):** Repos are current. `sudo pacman -S neovim` or `sudo dnf install neovim`.
+
+> **Linux (Ubuntu/Debian):** `apt install neovim` gives v0.9.5 — too old. Install via AppImage instead:
 > ```bash
 > curl -LO https://github.com/neovim/neovim/releases/latest/download/nvim-linux-x86_64.appimage
 > chmod u+x nvim-linux-x86_64.appimage
@@ -80,7 +94,9 @@ Download [JetBrainsMono Nerd Font](https://github.com/ryanoasis/nerd-fonts/relea
 
 > **macOS:** `brew install --cask font-jetbrains-mono-nerd-font`
 
-> **Linux:** Extract to `~/.local/share/fonts/` then run `fc-cache -fv`. Verify with `fc-list | grep -i jetbrains` — the registered family name is `JetBrainsMono Nerd Font`. Use this exact string in `alacritty.toml`.
+> **Linux (CachyOS / Arch):** `sudo pacman -S ttf-jetbrains-mono-nerd`
+
+> **Linux (Other):** Extract to `~/.local/share/fonts/` then run `fc-cache -fv`. Verify with `fc-list | grep -i jetbrains` — the registered family name is `JetBrainsMono Nerd Font`. Use this exact string in `alacritty.toml`.
 
 ### pipx + mempalace (AI memory — optional)
 
@@ -221,11 +237,23 @@ Then set up MemPalace local memory:
 
 ```bash
 pipx install mempalace
-mempalace init ~/.ai/palace              # accept proposed rooms
-mempalace --palace ~/.ai/palace mine ~/.ai/
+mempalace init ~/.mempalace/palace       # accept proposed rooms
+mempalace --palace ~/.mempalace/palace mine ~/.ai/
 ```
 
-The MCP server and hooks are already configured in tracked `~/.claude/settings.json` — no extra steps needed.
+Register the MCP server with Claude Code:
+
+```bash
+claude mcp add -s user mempalace \
+  ~/.local/share/pipx/venvs/mempalace/bin/python \
+  -- -m mempalace.mcp_server --palace ~/.mempalace/palace
+```
+
+> **Note:** This writes to `~/.claude.json` (user scope), which is gitignored and **not synced** via dotfiles — re-run this command on each new machine as part of setup. Claude Code's only global MCP scope is user (`~/.claude.json`); there is no way to register MCPs in a tracked settings file.
+
+> The palace memory data (`*.sqlite3`, `chroma/`) is also machine-local — each machine starts with a fresh palace. Both `mempalace init` and the MCP registration command above must be re-run on each new machine.
+
+The stop/PreCompact hooks are already configured in tracked `~/.claude/settings.json` — no extra steps needed for those.
 
 ### Step 8 — Reload your shell and verify
 
@@ -233,7 +261,7 @@ The MCP server and hooks are already configured in tracked `~/.claude/settings.j
 source ~/.zshrc
 nvim --version              # should be 0.11+
 dotfiles status             # should be clean
-mempalace --palace ~/.ai/palace status   # should show drawers
+mempalace --palace ~/.mempalace/palace status   # should show drawers
 ```
 
 ---
@@ -294,7 +322,7 @@ source ~/.zshrc   # or restart shell
 
 **Tracked (syncs via git):** source files in `~/.ai/`, `~/.claude/CLAUDE.md`, `~/.claude/settings.json`, nvim config, shell config, terminal config.
 
-**Not tracked (rebuilt per machine):** `~/.ai/machine.md`, `~/AGENTS.md`, `~/.claude/skills/`, `~/.claude/agents/`, `~/.claude/commands/`, MemPalace vector data (`~/.ai/palace/*.sqlite3`, `~/.ai/palace/chroma/`).
+**Not tracked (rebuilt per machine):** `~/.ai/machine.md`, `~/AGENTS.md`, `~/.claude/skills/`, `~/.claude/agents/`, `~/.claude/commands/`, MemPalace vector data (`~/.mempalace/` — machine-local, not tracked).
 
 Run `~/.ai/bin/compile-ai-config` after pulling if AI config changed.
 
@@ -371,10 +399,8 @@ dotfiles add ~/.config/nvim/
   commands/           slash commands (/dev, /plan, /review, /test, /ship, /learn)
   mcp/
     servers.json      MCP server definitions (compiled into ~/.claude/settings.json)
-  palace/             MemPalace local AI memory (partially gitignored)
-    mempalace.yaml    wing/room config (tracked)
-    *.sqlite3         vector DB (gitignored — machine-local)
-    chroma/           ChromaDB data (gitignored — machine-local)
+  palace/             MemPalace wing/room config only (tracked)
+    mempalace.yaml    room definitions
 ```
 
 ### How it works
@@ -392,6 +418,96 @@ dotfiles add ~/.config/nvim/
 The MCP server is configured in `~/.claude/settings.json` and starts automatically with Claude Code. Stop/PreCompact hooks auto-save session content to the palace.
 
 Bootstrap on a new machine: see [Step 7](#step-7--bootstrap-the-ai-config-layer) above.
+
+---
+
+## CachyOS + KDE Plasma Setup (AMD)
+
+If using CachyOS with KDE Plasma (Wayland) on an all-AMD system (e.g., Ryzen 7 + RX GPUs):
+
+- CachyOS includes optimized kernels (`linux-cachyos-bore`) and pre-configured AMD drivers out of the box.
+- Use `sudo pacman -S` or `yay -S` for missing packages (no COPR repos needed as AUR covers everything).
+- Native KDE Wayland scaling and multi-monitor usually works perfectly with AMD `amdgpu` drivers.
+- If you run into missing dependencies for Neovim LSP servers (like python or go), install them globally via pacman since Arch is rolling release: `sudo pacman -S python-pip go`.
+
+---
+
+## Fedora + Hyprland Setup
+
+This machine runs Fedora 43 with Hyprland (Wayland). JaKooLit's dotfiles are cherry-picked — **do not run the full installer** (adds 11 COPR repos, silently overwrites configs and GTK themes).
+
+Full setup plan: `~/.hyprland_setup.md`
+
+### COPR Repos
+
+```bash
+sudo dnf copr enable errornointernet/packages -y        # wallust
+sudo dnf copr enable erikreider/SwayNotificationCenter -y
+sudo dnf makecache
+```
+
+### Packages
+
+```bash
+sudo dnf install -y SwayNotificationCenter wallust lsd cliphist \
+  fontawesome-fonts fontawesome-fonts-web \
+  google-noto-color-emoji-fonts google-noto-sans-cjk-fonts
+```
+
+### Config Structure
+
+JaKooLit's Hyprland config is modular:
+
+- `~/.config/hypr/configs/` — vendor defaults (don't edit directly)
+- `~/.config/hypr/UserConfigs/` — user overrides: keybinds, startup, env vars, window rules
+- Keybinds → `UserConfigs/UserKeybinds.conf`
+- Startup apps → `UserConfigs/Startup_Apps.conf`
+- Cursor / env → `UserConfigs/ENVariables.conf`
+
+### Key Gotchas
+
+**Waybar crash on startup (v0.14.0):** segfaults in the Hyprland IPC listener thread. Fixed with a restart wrapper:
+- `~/.config/hypr/scripts/waybar-restart.sh` — `while true; do waybar; sleep 2; done`
+- `configs/Startup_Apps.conf` calls the wrapper, not `waybar` directly
+
+**Cursor theme requires 5 matching locations:**
+
+| File | Key |
+|---|---|
+| `~/.config/hypr/UserConfigs/ENVariables.conf` | `HYPRCURSOR_THEME`, `XCURSOR_THEME`, `exec-once = hyprctl setcursor` |
+| `~/.config/gtk-3.0/settings.ini` | `gtk-cursor-theme-name` |
+| `~/.config/gtk-4.0/settings.ini` | `gtk-cursor-theme-name` |
+| `~/.icons/default/index.theme` | `Inherits=` |
+| gsettings | `gsettings set org.gnome.desktop.interface cursor-theme` |
+
+**swaync imports waybar's wallust palette:** `~/.config/swaync/style.css` imports `colors-waybar.css`. Only fails if wallust hasn't run yet. Re-run `WallustSwww.sh` to regenerate.
+
+**Wallust integration:** `~/.config/hypr/scripts/WallustSwww.sh <wallpaper-path>` changes wallpaper and regenerates all colorschemes (waybar, rofi, ghostty). Called at login via `exec-once` in `UserConfigs/Startup_Apps.conf`.
+
+**Protected files — never overwrite:** `monitors.conf`, `hyprlock.conf`, `~/.config/nvim/`, `~/.zshrc`, `~/.config/ghostty/`, `~/.config/alacritty/`, `~/.config/starship.toml`.
+
+### Active Themes
+
+| Component | Value |
+|---|---|
+| GTK theme | Flat-Remix-GTK-Blue-Dark |
+| Icon theme | Flat-Remix-Blue-Dark |
+| Cursor | breeze_cursors (size 24) |
+| Waybar layout | `[TOP] Simple` |
+| Waybar style | `[Wallust] Simple.css` |
+
+### Rollback
+
+```bash
+# File backup (from Phase 5/6)
+cp -r ~/.config/hypr.bak-20260424 ~/.config/hypr
+cp -r ~/.config/waybar.bak-20260424 ~/.config/waybar
+hyprctl reload
+
+# Snapper (nuclear — entire /home)
+sudo snapper -c home list
+sudo snapper -c home undochange <snap#>..0
+```
 
 ---
 
@@ -417,7 +533,7 @@ Bootstrap on a new machine: see [Step 7](#step-7--bootstrap-the-ai-config-layer)
 - Cache directories (`.npm/`, `.cargo/`)
 - API tokens/credentials (`.netrc`, `.aws/credentials`, `.claude.json`)
 - AI-generated/compiled outputs (`AGENTS.md`, `~/.ai/machine.md`, `~/.claude/skills/`, `~/.claude/agents/`, `~/.claude/commands/`)
-- MemPalace vector data (`~/.ai/palace/*.sqlite3`, `~/.ai/palace/chroma/`)
+- MemPalace vector data (`~/.mempalace/` — machine-local, not tracked)
 
 ### Security Best Practices
 

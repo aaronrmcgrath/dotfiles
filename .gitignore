@@ -87,8 +87,13 @@ node_modules/
 
 # AI project bundles — raw conversation archives and Claude project memory
 # contain personal content. Synthesized AGENTS.md / data/*.json stay tracked.
-.ai/projects/*/context/conversations/
-.ai/projects/*/context/memory.md
+.ai/init.md
+.ai/projects/*
+.ai/todos/*
+
+# Keep the example template bundle tracked
+!.ai/example.init.md
+!.ai/projects/example-bundle/
 # Nested per-bundle git repos (for local-only history/diffs)
 .ai/projects/*/.git/
 
