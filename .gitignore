@@ -75,6 +75,9 @@ node_modules/
 # Bare repo
 .dotfiles/
 
+# One-time pre-bare-repo backup (from initial bootstrap on this machine)
+.dotfiles-backup/
+
 # AI config — personal/machine-specific (use example.*.md as templates)
 .ai/user.md
 .ai/machine.md
