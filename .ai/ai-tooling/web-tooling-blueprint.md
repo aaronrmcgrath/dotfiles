@@ -70,13 +70,13 @@ HTML/template files (`.html`, `.tmpl`) stay on normal `read` + `edit` and are va
 - [x] Unit tests against a temp Go + HTMX fixture project.
 
 ### Phase 2 — Python + FastAPI + HTMX Adapter
-- [ ] Implement Python adapter (`uv`-first, `.venv` fallback):
+- [x] Implement Python adapter (`uv`-first, `.venv` fallback):
   - Python stdlib `ast` helper (funcs, async defs, classes, methods, decorators).
   - `code_check`: `ruff check`, `pyright`, Jinja2 parse check, <50 ms secret/XSS/`shell=True` lint.
   - `code_test`: `uv run pytest` (sandboxed temp dir, timeout) + FastAPI `TestClient` scaffold in `code_new_test`.
   - `sec_scan`: `ruff check --select S`, `pip-audit`, `gitleaks`.
-- [ ] Enable `.py` enforcement in `guard.ts` inside `pyproject.toml` projects.
-- [ ] Unit tests against a temp Python + FastAPI + HTMX fixture project.
+- [x] Enable `.py` enforcement in `guard.ts` inside `pyproject.toml` projects.
+- [x] Unit tests against a temp Python + FastAPI + HTMX fixture project.
 
 ### Phase 3 — Skills, Observability & Real-World Shakeout
 - [ ] Add concise skills in `~/.ai/skills/` (Go + HTMX, Python + FastAPI + HTMX, Soft TDD, Web/HTMX Security) and run `compile-ai-config`.
