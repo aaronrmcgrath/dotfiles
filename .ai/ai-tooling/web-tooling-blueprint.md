@@ -81,4 +81,4 @@ HTML/template files (`.html`, `.tmpl`) stay on normal `read` + `edit` and are va
 ### Phase 3 — Skills, Observability & Real-World Shakeout
 - [x] Add concise skills in `~/.ai/skills/` (Go + HTMX, Python + FastAPI + HTMX, Soft TDD, Web/HTMX Security) and run `compile-ai-config`.
 - [x] Extend stats CLI to report `code_*` + `sec_scan` metrics alongside `gd_*`.
-- [ ] Test-drive on a real generic website idea (Go + HTMX first), inspect `local-routing.jsonl`, and tighten friction points.
+- [x] Test-drive on a real generic website idea (Go + HTMX first), inspect `local-routing.jsonl`, and tighten friction points (`go-ast` top-level `var`/`const` support + `code_new_file` local-coder `spec` mode).
