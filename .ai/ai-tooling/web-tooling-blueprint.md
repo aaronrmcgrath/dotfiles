@@ -51,7 +51,7 @@ HTML/template files (`.html`, `.tmpl`) stay on normal `read` + `edit` and are va
 ## Phased Rollout & TODO
 
 ### Phase 0 — Tooling & Privacy Baseline
-- [ ] Install local binaries: `uv`, `ruff`, `pyright`, `gitleaks` (via `pacman`), plus `gosec`, `govulncheck` (via `go install` — done).
+- [x] Install local binaries: `uv`, `ruff`, `pyright`, `gitleaks` (via `pacman`), plus `gosec`, `govulncheck` (via `go install`).
 - [x] Upgrade `guard.ts`:
   - Block `read`/`write`/`edit`/`bash` on secret files (keep `.env.example`/`.env.sample`/`.env.template` readable).
   - Refactor project detection into extensible project markers (`project.godot`, `go.mod`, `pyproject.toml`).
@@ -60,14 +60,14 @@ HTML/template files (`.html`, `.tmpl`) stay on normal `read` + `edit` and are va
 - [x] Add unit tests in `~/.pi/agent/tests/` (`guard.test.mjs`, `env-keys.test.mjs`).
 
 ### Phase 1 — Core `code_*` Engine + Go + HTMX Adapter
-- [ ] Define `LanguageAdapter` interface + local coder runner (`coder14-ext` → `coder32-ext` escalation, dynamic per-language system prompt, `local-routing.jsonl` logging).
-- [ ] Implement Go adapter:
+- [x] Define `LanguageAdapter` interface + local coder runner (`coder14-ext` → `coder32-ext` escalation, dynamic per-language system prompt, `local-routing.jsonl` logging).
+- [x] Implement Go adapter:
   - `go/ast` helper (exact symbols & line ranges).
   - `code_check`: `go vet`, `go build`, `html/template` parse check, <50 ms secret/XSS/timeout lint.
   - `code_test`: `go test -race -timeout 30s` (sandboxed `TMPDIR`) + `httptest` scaffold in `code_new_test`.
   - `sec_scan`: `gosec ./...`, `govulncheck ./...`, `gitleaks detect --no-git`.
-- [ ] Enable `.go` enforcement in `guard.ts` inside `go.mod` projects.
-- [ ] Unit tests against a temp Go + HTMX fixture project.
+- [x] Enable `.go` enforcement in `guard.ts` inside `go.mod` projects.
+- [x] Unit tests against a temp Go + HTMX fixture project.
 
 ### Phase 2 — Python + FastAPI + HTMX Adapter
 - [ ] Implement Python adapter (`uv`-first, `.venv` fallback):
