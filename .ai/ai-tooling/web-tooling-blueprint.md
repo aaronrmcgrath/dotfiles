@@ -82,3 +82,10 @@ HTML/template files (`.html`, `.tmpl`) stay on normal `read` + `edit` and are va
 - [x] Add concise skills in `~/.ai/skills/` (Go + HTMX, Python + FastAPI + HTMX, Soft TDD, Web/HTMX Security) and run `compile-ai-config`.
 - [x] Extend stats CLI to report `code_*` + `sec_scan` metrics alongside `gd_*`.
 - [x] Test-drive on a real generic website idea (Go + HTMX first), inspect `local-routing.jsonl`, and tighten friction points (`go-ast` top-level `var`/`const` support + `code_new_file` local-coder `spec` mode).
+
+### Phase 4 — Self-Hosting Adapters (TypeScript/Node + Bash) & v1.1 Polish
+- [x] Install `goimports` and `pip-audit`; wire `goimports -w` into Go adapter before `go vet`/`go build`.
+- [x] Serialize local Ollama coder calls (1-at-a-time queue in `coder.ts`) and silence ESM warning (`"type": "module"`).
+- [x] Implement TypeScript/Node adapter (`ts-adapter.ts` — `.ts`/`.mts`/`.js`/`.mjs`, `stripTypeScriptTypes` + `node --check` + `tsc --noEmit`, `node --test`, `npm audit` + `gitleaks`).
+- [x] Implement Bash adapter (`sh-adapter.ts` — `.sh`/`.bash`, `bash -n`, optional `shellcheck`, `gitleaks`).
+- [x] Unit tests (`code-ts.test.mjs`, `code-sh.test.mjs`, `code-go.test.mjs` auto-import) — 54/54 passing.
