@@ -51,13 +51,13 @@ HTML/template files (`.html`, `.tmpl`) stay on normal `read` + `edit` and are va
 ## Phased Rollout & TODO
 
 ### Phase 0 — Tooling & Privacy Baseline
-- [ ] Install local binaries: `uv`, `ruff`, `pyright`, `gitleaks` (via `pacman`), plus `gosec`, `govulncheck` (via `go install`).
-- [ ] Upgrade `guard.ts`:
+- [ ] Install local binaries: `uv`, `ruff`, `pyright`, `gitleaks` (via `pacman`), plus `gosec`, `govulncheck` (via `go install` — done).
+- [x] Upgrade `guard.ts`:
   - Block `read`/`write`/`edit`/`bash` on secret files (keep `.env.example`/`.env.sample`/`.env.template` readable).
   - Refactor project detection into extensible project markers (`project.godot`, `go.mod`, `pyproject.toml`).
   - Keep all existing Godot guard behavior & tests green.
-- [ ] Build `code_env_keys` tool (`~/.pi/agent/code/env-keys.ts` + `~/.pi/agent/extensions/code-tools.ts`).
-- [ ] Add unit tests in `~/.pi/agent/tests/` (`guard.test.mjs`, `env-keys.test.mjs`).
+- [x] Build `code_env_keys` tool (`~/.pi/agent/code/env-keys.ts` + `~/.pi/agent/extensions/code-tools.ts`).
+- [x] Add unit tests in `~/.pi/agent/tests/` (`guard.test.mjs`, `env-keys.test.mjs`).
 
 ### Phase 1 — Core `code_*` Engine + Go + HTMX Adapter
 - [ ] Define `LanguageAdapter` interface + local coder runner (`coder14-ext` → `coder32-ext` escalation, dynamic per-language system prompt, `local-routing.jsonl` logging).
