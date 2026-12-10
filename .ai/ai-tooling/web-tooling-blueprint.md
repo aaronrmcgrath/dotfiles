@@ -79,6 +79,6 @@ HTML/template files (`.html`, `.tmpl`) stay on normal `read` + `edit` and are va
 - [x] Unit tests against a temp Python + FastAPI + HTMX fixture project.
 
 ### Phase 3 — Skills, Observability & Real-World Shakeout
-- [ ] Add concise skills in `~/.ai/skills/` (Go + HTMX, Python + FastAPI + HTMX, Soft TDD, Web/HTMX Security) and run `compile-ai-config`.
-- [ ] Extend stats CLI to report `code_*` + `sec_scan` metrics alongside `gd_*`.
+- [x] Add concise skills in `~/.ai/skills/` (Go + HTMX, Python + FastAPI + HTMX, Soft TDD, Web/HTMX Security) and run `compile-ai-config`.
+- [x] Extend stats CLI to report `code_*` + `sec_scan` metrics alongside `gd_*`.
 - [ ] Test-drive on a real generic website idea (Go + HTMX first), inspect `local-routing.jsonl`, and tighten friction points.
