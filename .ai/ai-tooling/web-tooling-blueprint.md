@@ -89,3 +89,10 @@ HTML/template files (`.html`, `.tmpl`) stay on normal `read` + `edit` and are va
 - [x] Implement TypeScript/Node adapter (`ts-adapter.ts` — `.ts`/`.mts`/`.js`/`.mjs`, `stripTypeScriptTypes` + `node --check` + `tsc --noEmit`, `node --test`, `npm audit` + `gitleaks`).
 - [x] Implement Bash adapter (`sh-adapter.ts` — `.sh`/`.bash`, `bash -n`, optional `shellcheck`, `gitleaks`).
 - [x] Unit tests (`code-ts.test.mjs`, `code-sh.test.mjs`, `code-go.test.mjs` auto-import) — 54/54 passing.
+- [x] Hardening from Go marathon shakeout: `withFileMutationQueue` per-file serialization + atomic `code_move_symbol` (59/59 passing) + `node` added to destructive `git` guard.
+
+### Optional Follow-Ups (Only When Needed)
+- [ ] Real-world shakeout of `ts-adapter.ts` on a `pi` extension or TS/JS project.
+- [ ] Optional `pi-extension` skill in `~/.ai/skills/domains/` (encoding `ExtensionAPI`, `typebox`, `withFileMutationQueue`, `node:test`).
+- [ ] Optional Ollama disk cleanup (~24 GB): `ollama rm coder32-ext qwen2.5-coder:32b llama3.1:8b llama31-ext`.
+- [ ] Future adapter: C / C++ (`c-adapter.ts` using Universal `ctags`, `cmake`/`make` + `clang`/`gcc`, `ctest` + ASan/UBSan, `cppcheck` + `gitleaks`).
