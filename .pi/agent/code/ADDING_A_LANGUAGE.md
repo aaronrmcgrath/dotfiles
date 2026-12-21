@@ -84,6 +84,7 @@ Only implement these when the language/runtime genuinely supports them; omit the
 1. Import `<id>Adapter` from `./<id>-adapter.ts`.
 2. Add it to `ADAPTERS` **before `shAdapter`**.
    - **Order matters**: `adapterForProject()` walks `ADAPTERS` in order. `shAdapter` uses `.git` as its marker and must stay last so specific markers (`go.mod`, `Cargo.toml`, `pyproject.toml`, `project.godot`, etc.) always win.
+   - **Marker files gate writes too.** `extensions/guard.ts` blocks `write`/`edit`/bash writes to `.go`, `.gd`, and `.py` only when the matching marker (`go.mod`, `project.godot`, `pyproject.toml`) sits between the file and the root. A marker-less file is not blocked, so raw writes slip through. If you add a language, add its gate in `guard.ts` (`isXSource`) and document the marker here.
 
 ### 3. Write Tests in `tests/code-<id>.test.mjs`
 
