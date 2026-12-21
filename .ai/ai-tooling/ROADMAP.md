@@ -27,7 +27,7 @@ Scope: local dev tooling for pi (`~/.pi/agent`) and the session observer (`pi-se
 ## Next
 
 - [ ] Confirm `code_write_symbol` Go pass rate reaches 80%+ on real sessions (live A/B on 3 cross-file tasks: 2/6 without sibling context -> 6/6 with it, `coder14-ext`; the 2 easy tasks passed in both arms, so they don't discriminate). Sibling context and pre-flight are in; log history shows 71% Go over all sessions.
-- [ ] Ollama VRAM tuning: test `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` in `/etc/systemd/system/ollama.service.d/context.conf`, benchmark with `gpu-monitor`, and decide whether to drop unused 32B blobs (~19 GB).
+- [x] Ollama VRAM tuning (2026-12-21): `OLLAMA_FLASH_ATTENTION=1` + `OLLAMA_KV_CACHE_TYPE=q8_0` kept on. coder32-ext: 22 GB / 70% GPU (flags) vs 24 GB / 64% GPU (off); Go A/B identical (4/6 no siblings, 6/6 with). Speed not conclusively compared. Flags-off config saved as `context.conf.off`/`.bak`. Keep coder32-ext; 32B blob cleanup (qwen2.5-coder:32b, 19 GB) is still a separate, unapproved decision.
 - [ ] Compare `seconds_per_coder_success` and `coder_success_rate` across sessions to judge coder-model or retry changes (and verify the Dec 16 fail-fast + 15-line insert gate on the next long session).
 - [ ] Write-gate coverage check: count `write`/`edit` on code extensions that were not blocked, to find marker-less projects (no `go.mod` or `project.godot`).
 - [ ] Document the marker-file dependency for the `.go`/`.gd`/`.py` gate rules.
