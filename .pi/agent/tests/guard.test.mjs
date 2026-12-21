@@ -297,3 +297,26 @@ describe("bash guard on pi extension entries", () => {
 		allowed("/tmp", "echo x > /tmp/foo.ts");
 	});
 });
+
+describe("tooling code gate (marker-less pi code/ files)", () => {
+	const agentDir = mkdtempSync(join(tmpdir(), "guard-agent-"));
+	mkdirSync(join(agentDir, "code"), { recursive: true });
+	const inCode = (name) => join(agentDir, "code", name);
+
+	it("treats .go and .py under agentDir/code as gated code without a go.mod", () => {
+		assert.equal(guard.isToolingCodeFile(inCode("go-ast.go"), agentDir), true);
+		assert.equal(guard.isToolingCodeFile(inCode("py-ast.py"), agentDir), true);
+	});
+
+	it("does not gate other extensions or files outside the code directory", () => {
+		assert.equal(guard.isToolingCodeFile(inCode("README.md"), agentDir), false);
+		assert.equal(guard.isToolingCodeFile(join(agentDir, "extensions", "x.go"), agentDir), false);
+		assert.equal(guard.isToolingCodeFile(join(agentDir, "code", "..", "evil.go"), agentDir), false);
+	});
+
+	it("isGoSource and isPythonSource report the real tooling files as code", () => {
+		const real = join(homedir(), ".pi", "agent", "code");
+		assert.equal(guard.isGoSource(root, join(real, "go-ast.go")), true);
+		assert.equal(guard.isPythonSource(root, join(real, "py-ast.py")), true);
+	});
+});

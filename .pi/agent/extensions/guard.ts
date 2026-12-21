@@ -122,8 +122,14 @@ export function inGodotProject(dir: string): boolean {
 }
 
 /** True when target is a .go file and a go.mod sits between target and root (inclusive). */
+/** True when target lives in pi's own code tooling (~/.pi/agent/code). Those files have no project marker, so they are always gated. */
+export function isToolingCodeFile(target: string, agentDir = join(homedir(), ".pi", "agent")): boolean {
+	return (target.endsWith(".go") || target.endsWith(".py")) && insideRoot(resolve(agentDir, "code"), resolve(target));
+}
+
 export function isGoSource(root: string, target: string): boolean {
 	if (!target.endsWith(".go")) return false;
+	if (isToolingCodeFile(target)) return true;
 	let dir = dirname(target);
 	while (insideRoot(root, dir)) {
 		if (existsSync(join(dir, "go.mod"))) return true;
@@ -136,6 +142,7 @@ export function isGoSource(root: string, target: string): boolean {
 /** True when target is a .py file and a pyproject.toml sits between target and root (inclusive). */
 export function isPythonSource(root: string, target: string): boolean {
 	if (!target.endsWith(".py")) return false;
+	if (isToolingCodeFile(target)) return true;
 	let dir = dirname(target);
 	while (insideRoot(root, dir)) {
 		if (existsSync(join(dir, "pyproject.toml"))) return true;
