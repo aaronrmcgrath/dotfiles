@@ -107,15 +107,19 @@ def classify(name, msg, is_error):
 
 def classify_coder_failure(msg):
     low = msg.lower()
+    if "hybrid gate blocked" in low or "in hybrid mode" in low:
+        return "gate_refused"
     if "no required module provides" in low or "missing go.sum entry" in low or "no module named" in low or "cannot find module" in low:
         return "missing_module"
     if "imported and not used" in low or "declared and not used" in low:
         return "unused_import_or_var"
-    if "has no field or method" in low or "undefined:" in low or "not declared in the current scope" in low:
+    if "has no field or method" in low or "undefined:" in low or "not declared in the current scope" in low or "unknown field " in low:
         return "undefined_symbol"
-    if any(k in low for k in ("cannot use ", "mismatched types", "not enough arguments", "too many arguments", "invalid operation", "cannot convert", "assignment mismatch", "wrong number of")):
+    if "redeclared in this block" in low or "already declared" in low:
+        return "duplicate_decl"
+    if any(k in low for k in ("cannot use ", "mismatched types", "not enough arguments", "too many arguments", "invalid operation", "cannot convert", "assignment mismatch", "wrong number of", "(no value) used as value", "is not constant", "multiple-value ")):
         return "type_or_sig_mismatch"
-    if any(k in low for k in ("syntax error", "parse error", "expected '", "unexpected ")):
+    if any(k in low for k in ("syntax error", "parse error", "expected '", "unexpected ", "expected declaration")):
         return "syntax_error"
     if any(k in low for k in ("timed out", "timeout", "ollama coder http", "econnrefused", "aborted")):
         return "timeout_or_http"
