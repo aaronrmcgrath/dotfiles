@@ -332,6 +332,23 @@ describe("code_* engine + Go adapter", () => {
 		}
 	});
 
+	it("testProject splits a space-separated target list into separate package args", async () => {
+		const pkgs = ["alpha", "beta"];
+		try {
+			writeFileSync(join(dir, "go.mod"), "module example.com/multi\n\ngo 1.22\n");
+			for (const p of pkgs) {
+				mkdirSync(join(dir, p), { recursive: true });
+				writeFileSync(join(dir, p, "x.go"), `package ${p}\n`);
+				writeFileSync(join(dir, p, "x_test.go"), `package ${p}\n\nimport "testing"\n\nfunc TestX(t *testing.T) {}\n`);
+			}
+			const res = await engine.testProject(dir, { target: "./alpha ./beta" });
+			assert.equal(res.ok, true, res.output);
+			assert.equal(res.passed, 2);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
 	it("secScanProject runs gosec, govulncheck, and gitleaks", async () => {
 		try {
 			const res = await engine.secScanProject(dir);

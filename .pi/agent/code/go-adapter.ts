@@ -231,7 +231,7 @@ export const goAdapter: LanguageAdapter = {
 		try {
 			const args = ["test", "-v", "-race", "-count=1", `-timeout=${goTimeoutSec}s`];
 			if (opts.filter) args.push("-run", opts.filter);
-			args.push(opts.target || "./...");
+			args.push(...(opts.target?.trim().split(/\s+/).filter(Boolean) ?? ["./..."]));
 
 			const res = await runCmd("go", args, {
 				cwd: root,
