@@ -1,0 +1,10 @@
+{
+  "services": {
+    "example": {
+      "baseUrl": "https://api.example.com/v1",
+      "allowedMethods": ["GET"],
+      "timeoutMs": 15000,
+      "maxBytes": 16384
+    }
+  }
+}

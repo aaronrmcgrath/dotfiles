@@ -1,0 +1,39 @@
+# AI tooling roadmap
+
+Scope: local dev tooling for pi (`~/.pi/agent`) and the session observer (`pi-session`).
+
+## Constraints
+
+- Read-only diagnostics. `pi-session` never writes to session files and never talks to other sessions.
+- Gates stay on. Lint and compile checks are not relaxed config-wide; any exception is per-edit and human-approved.
+- Tokens: tools do the deterministic work; the model sees summaries and JSON, not full transcripts.
+
+## Done
+
+- `pi-session` CLI (`list`, `show`, `observe`, `follow`), symlinked to `~/.local/bin`.
+- `--json` on `list` and `show`.
+- Missing-cwd detection (stale shell after a directory rename).
+- Timing: wall-clock span, per-tool seconds, `coder_seconds`, `seconds_per_coder_success`. Heuristic: includes failed attempts (retries count), and `durationMs` may include GPU queueing.
+- Coder reliability: `coder_attempts`, `coder_successes`, `coder_failures`, `coder_success_rate` in `show` (text and `--json`).
+- Applied (2026-12-16): coder fail-fast notice after 2 failures on one file (message only); code_patch_symbol insert gate raised 5 -> 15 lines (replacements stay at 5). Verify with gate-block rate and longest_coder_retry_chain on the next long session.
+- Error classes (heuristic, from message text): coder_gave_up, gate_blocked, shrink_blocked, verify_reverted, symbol_not_found, test_fail, check_fail, scan_finding, edit_mismatch, bad_args, missing_cwd, other.
+- Coder failures grouped by target file (recovered from the call's arguments).
+- Gate-block rate per tool and longest same-file coder retry chain.
+- Guard messages for `.gd` now point to `code_*` (`extensions/guard.ts`). `gd_*` is marked deprecated.
+- `coder_gave_up` failure sub-classification (`coder_failure_reasons`) in `pi-session` (text + `--json`). Baseline on `tackboard` (`01a27ae1`): 58% (52/90) are `undefined_symbol` (26) + `type_or_sig_mismatch` (26); `unused_import_or_var` is 4.
+- Hygiene (2026-12-21): tracked `.ai/ai-tooling/` and `.pi/agent/` source/config in `dotfiles` (secrets/logs/sessions excluded, `gitleaks` clean); bound `searxng` to `127.0.0.1:8888`; synced `DECISIONS.md`, `settings.json`, `code-tools.ts`, and `machine.md`.
+
+## Next
+
+- [ ] Raise `code_write_symbol` Go pass rate (64% -> 80%+): pass sibling struct/interface/method signatures to the local coder and add a pre-flight compile check in `~/.pi/agent/code/go-adapter.ts` (addresses 58% of `coder_gave_up` failures).
+- [ ] Ollama VRAM tuning: test `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` in `/etc/systemd/system/ollama.service.d/context.conf`, benchmark with `gpu-monitor`, and decide whether to drop unused 32B blobs (~19 GB).
+- [ ] Compare `seconds_per_coder_success` and `coder_success_rate` across sessions to judge coder-model or retry changes (and verify the Dec 16 fail-fast + 15-line insert gate on the next long session).
+- [ ] Write-gate coverage check: count `write`/`edit` on code extensions that were not blocked, to find marker-less projects (no `go.mod` or `project.godot`).
+- [ ] Document the marker-file dependency for the `.go`/`.gd`/`.py` gate rules.
+- [ ] Confirm `code_*` GDScript path end to end (write, patch, test) on a real `aeon-astra` `.gd` file before relying on it, and inspect why `*_change_signature` (0/5) and `code_delete_symbol` (51%) fail.
+
+## Parked
+
+- Live session-to-session messaging. Use files and `--json` as the handoff format instead.
+- Sub-agent orchestration. Evaluate pi's bundled `subagent` example first.
+- Retiring `gd_*`. Keep as fallback until `code_*` proves itself on Godot.

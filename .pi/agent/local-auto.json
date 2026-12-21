@@ -1,0 +1,34 @@
+{
+  "mode": "hybrid",
+  "driver": {
+    "provider": "openrouter",
+    "id": "anthropic/claude-haiku-5.5"
+  },
+  "fallback": {
+    "provider": "ollama",
+    "id": "qwen35-ext"
+  },
+  "coder": true,
+  "aliases": {
+    "haiku": {
+      "provider": "openrouter",
+      "id": "anthropic/claude-haiku-5.5"
+    },
+    "neon": {
+      "provider": "openrouter",
+      "id": "~google/gemini-neon-latest"
+    },
+    "qwen": {
+      "provider": "ollama",
+      "id": "qwen35-ext"
+    },
+    "qwen8": {
+      "provider": "ollama",
+      "id": "qwen3:8b"
+    },
+    "coder14": {
+      "provider": "ollama",
+      "id": "coder14-godot"
+    }
+  }
+}

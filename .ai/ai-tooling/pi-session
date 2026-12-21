@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""pi-session: read-only diagnostics for pi session logs.
+
+Observation only. Opens files read-only, never writes, no network, no subprocesses.
+
+Usage:
+  pi-session list [--project SUBSTR] [--limit N] [--json]
+  pi-session show <id-prefix|path> [--tools] [--errors] [--text N] [--json]
+  pi-session follow <id-prefix|path> [--from-start]
+  pi-session observe <id-prefix|path> [--tools] [--errors] [--text N]   (alias of show)
+"""
+import argparse
+import glob
+import json
+import os
+import re
+import sys
+import time
+from collections import Counter
+
+SESSIONS = os.path.expanduser("~/.pi/agent/sessions")
+
+
+def find_sessions():
+    return sorted(glob.glob(os.path.join(SESSIONS, "*", "*.jsonl")), key=os.path.getmtime)
+
+
+def resolve(ref):
+    if os.path.isfile(ref):
+        return os.path.realpath(ref)
+    matches = [p for p in find_sessions() if ref in os.path.basename(p)]
+    if len(matches) != 1:
+        sys.exit(f"error: '{ref}' matched {len(matches)} sessions (need exactly 1)")
+    return matches[0]
+
+
+def parse_lines(path):
+    with open(path, "r", encoding="utf-8") as f:
+        for n, line in enumerate(f, 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                yield n, json.loads(line)
+            except json.JSONDecodeError:
+                yield n, {"type": "_malformed"}
+
+
+def text_of(content):
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text")
+    return ""
+
+
+def cmd_list(args):
+    rows = []
+    for p in find_sessions():
+        if args.project and args.project not in p:
+            continue
+        sid = os.path.basename(p).split("_", 1)[-1].removesuffix(".jsonl")
+        rows.append((time.strftime("%Y-%m-%d %H:%M", time.localtime(os.path.getmtime(p))), sid, os.path.dirname(p).split("/")[-1], p))
+    rows = rows[-args.limit:]
+    if args.json:
+        print(json.dumps([{"modified": ts, "id": sid, "project": proj, "path": p} for ts, sid, proj, p in rows], indent=2))
+        return
+    for ts, sid, proj, _ in rows:
+        print(f"{ts}  {sid}  {proj}")
+
+
+CODER_TOOLS = ("code_write_symbol", "code_new_file", "code_patch_symbol")
+CALL_TOOLS = CODER_TOOLS + ("code_delete_symbol", "code_test", "code_check", "edit", "write", "bash")
+FILE_RE = re.compile(r"(?:failed to (?:create|write|update)|Verification failed[^(]*\(reverted|for) ([\w./-]+\.\w+)")
+
+
+def classify(name, msg, is_error):
+    low = msg.lower()
+    if low.startswith("working directory does not exist"):
+        return "missing_cwd"
+    if low.startswith("invalid arguments"):
+        return "bad_args"
+    if "local coder failed" in low:
+        return "coder_gave_up"
+    if "shrink-guard blocked" in low:
+        return "shrink_blocked"
+    if "hybrid gate blocked" in low or ("blocked" in low and ("guard" in low or "gate" in low)):
+        return "gate_blocked"
+    if "verification failed" in low:
+        return "verify_reverted"
+    if "not found in" in low:
+        return "symbol_not_found"
+    if low.startswith("code_test: fail"):
+        return "test_fail"
+    if low.startswith("code_check: failed"):
+        return "check_fail"
+    if low.startswith("sec_scan: findings"):
+        return "scan_finding"
+    if "could not find edits" in low or "must match exactly" in low:
+        return "edit_mismatch"
+    if low.startswith("bash blocked"):
+        return "gate_blocked"
+    if is_error or " error: " in low:
+        return "other"
+    return None
+
+
+def classify_coder_failure(msg):
+    low = msg.lower()
+    if "no required module provides" in low or "missing go.sum entry" in low or "no module named" in low or "cannot find module" in low:
+        return "missing_module"
+    if "imported and not used" in low or "declared and not used" in low:
+        return "unused_import_or_var"
+    if "has no field or method" in low or "undefined:" in low or "not declared in the current scope" in low:
+        return "undefined_symbol"
+    if any(k in low for k in ("cannot use ", "mismatched types", "not enough arguments", "too many arguments", "invalid operation", "cannot convert", "assignment mismatch", "wrong number of")):
+        return "type_or_sig_mismatch"
+    if any(k in low for k in ("syntax error", "parse error", "expected '", "unexpected ")):
+        return "syntax_error"
+    if any(k in low for k in ("timed out", "timeout", "ollama coder http", "econnrefused", "aborted")):
+        return "timeout_or_http"
+    if any(k in low for k in ("lint:", "security", "xss", "forbidden")):
+        return "lint_or_security"
+    return "other"
+
+
+def target_file(msg):
+    m = FILE_RE.search(msg)
+    return m.group(1) if m else None
+
+
+def call_path(args):
+    if not isinstance(args, dict):
+        return None
+    return args.get("file") or args.get("path") or None
+
+
+def span_seconds(start, end):
+    from datetime import datetime
+    if not start or not end:
+        return None
+    f = lambda t: datetime.fromisoformat(t.replace("Z", "+00:00"))
+    return round((f(end) - f(start)).total_seconds(), 1)
+
+
+def cmd_show(args):
+    path = resolve(args.session)
+    types, tools, errors, blocks, roles, missing_cwd = Counter(), Counter(), [], [], Counter(), []
+    tool_ms = Counter()
+    coder_ok = 0
+    coder_fail = 0
+    classes = Counter()
+    coder_reasons = Counter()
+    class_rows = []
+    calls_by_tool = Counter()
+    file_fail = Counter()
+    call_files = {}
+    chain, chain_best, chain_file = 0, 0, None
+    first_ts = None
+    last_ts = None
+    last_text = []
+    for n, o in parse_lines(path):
+        types[o.get("type")] += 1
+        last_ts = o.get("timestamp", last_ts)
+        first_ts = first_ts or last_ts
+        if o.get("type") == "message":
+            m = o["message"]
+            roles[m.get("role")] += 1
+            content = m.get("content")
+            if isinstance(content, list):
+                for b in content:
+                    if b.get("type") == "toolCall":
+                        tools[b.get("name")] += 1
+                        call_files[b.get("id")] = call_path(b.get("arguments")) or target_file(text_of(content))
+                    if b.get("type") == "text" and m.get("role") == "assistant":
+                        last_text.append(b.get("text", ""))
+            if m.get("role") == "toolResult":
+                tool_ms[m.get("toolName")] += m.get("durationMs") or 0
+                body = text_of(content)
+                name = m.get("toolName")
+                calls_by_tool[name] += 1
+                if name in CODER_TOOLS:
+                    if m.get("isError"):
+                        coder_fail += 1
+                        file_fail[call_files.get(m.get("toolCallId")) or target_file(body) or "(unknown)"] += 1
+                    else:
+                        coder_ok += 1
+                first = body.splitlines()[0].lower() if body else ""
+                first_line = body.splitlines()[0][:160] if body else ""
+                if name in CODER_TOOLS:
+                    tgt = target_file(body)
+                    if tgt and tgt == chain_file:
+                        chain += 1
+                    else:
+                        chain, chain_file = 1, tgt
+                    chain_best = max(chain_best, chain)
+                cls = classify(name, first_line, m.get("isError"))
+                if cls:
+                    classes[cls] += 1
+                    class_rows.append((n, name, cls, first_line))
+                    if cls == "coder_gave_up":
+                        coder_reasons[classify_coder_failure(body)] += 1
+                if m.get("isError") or first.startswith(("error", "blocked", "invalid arguments")) or " error: " in first:
+                    errors.append((n, m.get("toolName"), body.splitlines()[0][:160] if body else ""))
+                if "blocked" in first and ("guard" in body.lower() or "gate" in body.lower()):
+                    blocks.append((n, m.get("toolName"), body.splitlines()[0][:160]))
+                if first.startswith("working directory does not exist"):
+                    missing_cwd.append((n, m.get("toolName"), body.splitlines()[0][:160]))
+
+    if args.json:
+        out = {
+            "file": path,
+            "last_ts": last_ts,
+            "entries": sum(types.values()),
+            "entry_types": dict(types),
+            "roles": dict(roles),
+            "tool_calls": sum(tools.values()),
+            "tools": dict(tools.most_common()),
+            "span_seconds": span_seconds(first_ts, last_ts),
+            "tool_seconds": {k: round(v / 1000, 1) for k, v in tool_ms.most_common()},
+            "tool_seconds_total": round(sum(tool_ms.values()) / 1000, 1),
+            "coder_seconds": round(sum(tool_ms[t] for t in CODER_TOOLS) / 1000, 1),
+            "coder_attempts": coder_ok + coder_fail,
+            "coder_successes": coder_ok,
+            "coder_failures": coder_fail,
+            "coder_success_rate": round(coder_ok / (coder_ok + coder_fail), 3) if coder_ok + coder_fail else None,
+            "seconds_per_coder_success": round(sum(tool_ms[t] for t in CODER_TOOLS) / 1000 / coder_ok, 1) if coder_ok else None,
+            "error_classes": dict(classes.most_common()),
+            "coder_failure_reasons": dict(coder_reasons.most_common()),
+            "gate_block_rate": {t: round(c / calls_by_tool[t], 3) for t, c in Counter(b[1] for b in blocks).most_common() if calls_by_tool[t]},
+            "coder_failures_by_file": dict(file_fail.most_common()),
+            "longest_coder_retry_chain": {"count": chain_best},
+            "errors": [{"line": n, "tool": name, "message": msg} for n, name, msg in errors],
+            "guard_blocks": [{"line": n, "tool": name, "message": msg} for n, name, msg in blocks],
+            "missing_cwd": [{"line": n, "tool": name, "message": msg} for n, name, msg in missing_cwd],
+        }
+        if args.text:
+            out["last_assistant_text"] = last_text[-args.text:]
+        print(json.dumps(out, indent=2))
+        return
+
+    print(f"file:      {path}")
+    print(f"last ts:   {last_ts}")
+    print(f"entries:   {sum(types.values())}  types={dict(types)}")
+    print(f"roles:     {dict(roles)}")
+    print(f"tool calls: {sum(tools.values())}")
+    print(f"errors:    {len(errors)}   guard blocks: {len(blocks)}   missing cwd: {len(missing_cwd)}")
+    attempts = coder_ok + coder_fail
+    if attempts:
+        s_per = round(sum(tool_ms[t] for t in CODER_TOOLS) / 1000 / coder_ok, 1) if coder_ok else None
+        print(f"coder:     {attempts} attempts, {coder_ok} ok, {coder_fail} failed ({coder_ok / attempts:.0%} success)   {s_per} s/success")
+    if args.tools:
+        print("\ntools:")
+        for name, c in tools.most_common():
+            print(f"  {c:5d}  {name}")
+    if classes:
+        print("\nerror classes:")
+        for cls, c in classes.most_common():
+            print(f"  {c:5d}  {cls}")
+    if coder_reasons:
+        print("\ncoder_gave_up reasons:")
+        for reason, c in coder_reasons.most_common():
+            print(f"  {c:5d}  {reason}")
+    if file_fail:
+        print("\ncoder failures by file:")
+        for f, c in file_fail.most_common(10):
+            print(f"  {c:5d}  {f}")
+    if blocks:
+        print("\ngate-block rate (blocks / calls):")
+        for t, c in Counter(b[1] for b in blocks).most_common():
+            print(f"  {t}: {c}/{calls_by_tool[t]} = {c / calls_by_tool[t]:.1%}")
+    print(f"longest coder retry chain (same file, consecutive): {chain_best}")
+    if args.errors:
+        print("\nerrors:")
+        for n, name, msg in errors:
+            print(f"  L{n} [{name}] {msg}")
+        print("\nguard blocks:")
+        for n, name, msg in blocks:
+            print(f"  L{n} [{name}] {msg}")
+    if args.text:
+        print(f"\nlast {args.text} assistant text blocks:")
+        for t in last_text[-args.text:]:
+            print("  - " + t.strip().replace("\n", "\n    ")[:600])
+
+
+def summarize_entry(o):
+    if o.get("type") != "message":
+        return f"[{o.get('type')}]"
+    m = o["message"]
+    role = m.get("role")
+    content = m.get("content")
+    if isinstance(content, list):
+        parts = []
+        for b in content:
+            if b.get("type") == "text":
+                parts.append(b.get("text", "").strip().replace("\n", " ")[:200])
+            elif b.get("type") == "toolCall":
+                parts.append(f"CALL {b.get('name')}")
+            elif b.get("type") == "thinking":
+                parts.append("(thinking)")
+        if role == "toolResult":
+            return f"[{role}:{m.get('toolName')}] {text_of(content).splitlines()[0][:160] if text_of(content) else ''}"
+        return f"[{role}] " + " | ".join(parts)
+    return f"[{role}]"
+
+
+def cmd_follow(args):
+    path = resolve(args.session)
+    with open(path, "r", encoding="utf-8") as f:
+        if not args.from_start:
+            f.seek(0, os.SEEK_END)
+        print(f"following {path} (ctrl-c to stop)", file=sys.stderr)
+        try:
+            while True:
+                line = f.readline()
+                if not line:
+                    time.sleep(0.5)
+                    continue
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    o = json.loads(line)
+                except json.JSONDecodeError:
+                    print("[malformed line]")
+                    continue
+                print(f"{o.get('timestamp', '')}  {summarize_entry(o)}")
+        except KeyboardInterrupt:
+            pass
+
+
+def main():
+    sys.stdout.reconfigure(line_buffering=True)
+    ap = argparse.ArgumentParser(prog="pi-session", description="Read-only pi session observer")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("list", help="list recent sessions")
+    p.add_argument("--project", help="substring of project dir name")
+    p.add_argument("--limit", type=int, default=20)
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=cmd_list)
+
+    p = sub.add_parser("show", help="summarize one session")
+    p.add_argument("session", help="id prefix/substring or file path")
+    p.add_argument("--tools", action="store_true", help="tool call counts")
+    p.add_argument("--errors", action="store_true", help="errors and guard blocks")
+    p.add_argument("--text", type=int, metavar="N", help="last N assistant text blocks")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=cmd_show)
+
+    p = sub.add_parser("observe", help="alias of show (reserved for future analysis)")
+    p.add_argument("session", help="id prefix/substring or file path")
+    p.add_argument("--tools", action="store_true", help="tool call counts")
+    p.add_argument("--errors", action="store_true", help="errors and guard blocks")
+    p.add_argument("--text", type=int, metavar="N", help="last N assistant text blocks")
+    p.add_argument("--json", action="store_true", help="machine-readable output")
+    p.set_defaults(fn=cmd_show)
+
+    p = sub.add_parser("follow", help="tail a session live")
+    p.add_argument("session", help="id prefix/substring or file path")
+    p.add_argument("--from-start", action="store_true", help="print existing entries first")
+    p.set_defaults(fn=cmd_follow)
+
+    args = ap.parse_args()
+    args.fn(args)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BrokenPipeError:
+        sys.stderr.close()
