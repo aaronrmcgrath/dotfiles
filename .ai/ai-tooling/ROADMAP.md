@@ -35,7 +35,7 @@ Suite: 317/317 (`tests/run.sh`), contract 14/14 (`scripts/check-extensions.mjs`)
 
 ## Next
 
-- [ ] Confirm `code_write_symbol` Go pass rate reaches 80%+ on real sessions. Log history: 71% Go over all sessions. 20-session view: 65% overall (310/479). Not yet measured on Go-only sessions. Session `01a29a53` was 6/10 coder ok.
+- [ ] Go `code_write_symbol` pass rate vs 80% target (measured 2026-12-22, routing log, 502 `.go` calls): final success 73.9% (371/502), NOT met. First-attempt success 53.6% (269/502); 46.4% needed a retry. Retries recover most failures at 3 attempts (90/94) but rarely at 2 (12/136). Per session (>=3 Go calls, 16 sessions): 11 of 16 at or above 80%. Definition note: per call, counts `.go` targets only, not whole Go sessions. Next step: measure the first-attempt failures by reason (undefined_symbol / signature) to see whether sibling context is still missing them.
 - [ ] Compare `seconds_per_coder_success` and `coder_success_rate` across sessions to judge coder-model or retry changes. Also verify the Dec 16 fail-fast and 15-line insert gate on the next long session.
 - [ ] Coder failure reasons across 20 sessions (123 classified): undefined_symbol 38, type_or_sig_mismatch 27, other 22, syntax_error 13 (~11%), missing_module 6. Biggest wins are context (undefined symbols, signatures). Candidate: a Go bench for those two classes.
 - [ ] Coder `syntax_error` (single-line inserts sometimes get whole-function replies). Not confirmed in logs (no reply-shape field). No prompt change until measured. Deprioritised behind the undefined_symbol and signature classes.
