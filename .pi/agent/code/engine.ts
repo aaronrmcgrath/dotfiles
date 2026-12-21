@@ -372,11 +372,13 @@ export async function writeSymbol(
 	params: WriteSymbolParams,
 ): Promise<{ file: string; action: "replaced" | "inserted"; model: string; attempts: number; escalated: boolean; source: string }> {
 	const adapter = adapterForFile(params.file);
-	const { abs, rel } = resolveProjectFile(cwd, params.file, adapter);
+	const { root, abs, rel } = resolveProjectFile(cwd, params.file, adapter);
 	if (!existsSync(abs)) throw new Error(`File not found: ${rel}`);
 
 	const original = readFileSync(abs, "utf8");
-	const outline = await adapter.listSymbols(abs, original);
+	const outline = await adapter.listSymbols(abs, original).catch((err: any) => {
+		throw new Error(`Pre-flight failed: ${rel} does not parse, so the coder was not called. Fix it first.\n${err?.message ?? String(err)}`);
+	});
 	const existingSym = params.symbol_name ? findSymbol(outline.symbols, params.symbol_name) : undefined;
 	const existingSource = existingSym
 		? original.split(/\r?\n/).slice(existingSym.startLine - 1, existingSym.endLine).join("\n")
@@ -392,10 +394,12 @@ export async function writeSymbol(
 	].join("\n\n");
 
 	const outlineSummary = outline.symbols.map((s) => `- ${s.signature} (lines ${s.startLine}-${s.endLine})`).join("\n") || "(none)";
+	const siblings = adapter.siblingContext ? await adapter.siblingContext(root, rel).catch(() => "") : "";
 	const userBase = [
 		`File: ${rel}`,
 		`Header:\n${outline.header}`,
 		`Existing symbols:\n${outlineSummary}`,
+		...(siblings ? [`Other files in the same package (use these exact names and signatures; do not invent others):\n${siblings}`] : []),
 		existingSource ? `Current implementation of '${params.symbol_name}':\n${existingSource}` : `Task: write a new symbol to insert${params.after_symbol ? ` after '${params.after_symbol}'` : ""}.`,
 		`Specification:\n${params.spec}`,
 		`Reply with ONLY the ${adapter.id} symbol code. No markdown fences, no commentary.`,

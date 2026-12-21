@@ -58,6 +58,8 @@ export interface LanguageAdapter {
 	secScan(projectRoot: string, opts?: { timeoutMs?: number }): Promise<SecScanResult>;
 	/** Optional capability: run the project (e.g. headless main scene). Absent means not supported. */
 	run?(projectRoot: string, opts?: RunOptions): Promise<RunResult>;
+	/** Optional: declarations from sibling files the local coder must see to reference the package correctly. */
+	siblingContext?(projectRoot: string, file: string): Promise<string>;
 	/** Optional capability: rewrite a function's signature and its call sites. Absent means not supported. */
 	changeSignature?(projectRoot: string, file: string, funcName: string, newParams: string, opts?: { callEdits?: CallEdit[] }): Promise<SignatureChangeResult>;
 }

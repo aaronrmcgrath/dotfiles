@@ -377,4 +377,60 @@ describe("project root is required for writes", () => {
 			rmSync(bare, { recursive: true, force: true });
 		}
 	});
+
+	it("siblingContext exposes package types and signatures from other files only", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "code-go-sib-"));
+		try {
+			writeFileSync(join(dir, "go.mod"), "module example.com/sib\n\ngo 1.22\n");
+			writeFileSync(join(dir, "db.go"), "package main\n\ntype DB struct {\n\tDSN string\n}\n\nfunc (d *DB) Ping() error { return nil }\n");
+			writeFileSync(join(dir, "target.go"), "package main\n\nfunc useDB() {}\n");
+			writeFileSync(join(dir, "target_test.go"), "package main\n\nfunc TestHidden() {}\n");
+			const ctx = await engine.getAdapters().find((a) => a.id === "go").siblingContext(dir, "target.go");
+			assert.match(ctx, /type DB struct/);
+			assert.match(ctx, /DSN string/);
+			assert.match(ctx, /func \(d \*DB\) Ping\(\) error/);
+			assert.doesNotMatch(ctx, /useDB|TestHidden/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("writeSymbol fails fast on an unparsable target without calling the coder", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "code-go-pre-"));
+		try {
+			writeFileSync(join(dir, "go.mod"), "module example.com/pre\n\ngo 1.22\n");
+			writeFileSync(join(dir, "broken.go"), "package main\nfunc Broken( {\n");
+			let called = false;
+			const fetchFn = async () => {
+				called = true;
+				return new Response(JSON.stringify({ message: { content: "func X() {}" } }), { status: 200 });
+			};
+			await assert.rejects(
+				() => engine.writeSymbol(dir, { file: "broken.go", symbol_name: "Broken", spec: "fix it", _fetchFn: fetchFn, _model: "coder14-ext" }),
+				/Pre-flight failed/,
+			);
+			assert.equal(called, false);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+
+	it("writeSymbol passes sibling declarations to the coder prompt", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "code-go-prompt-"));
+		try {
+			writeFileSync(join(dir, "go.mod"), "module example.com/prompt\n\ngo 1.22\n");
+			writeFileSync(join(dir, "db.go"), "package main\n\ntype DB struct {\n\tDSN string\n}\n");
+			writeFileSync(join(dir, "server.go"), "package main\n\nfunc main() {}\n\nfunc helper() string {\n\treturn \"x\"\n}\n");
+			let prompt = "";
+			const fetchFn = async (_url, init) => {
+				prompt = JSON.parse(init.body).messages.at(-1).content;
+				return new Response(JSON.stringify({ message: { content: 'func helper() string {\n\treturn "y"\n}' } }), { status: 200 });
+			};
+			await engine.writeSymbol(dir, { file: "server.go", symbol_name: "helper", spec: "return y", _fetchFn: fetchFn, _model: "coder14-ext" });
+			assert.match(prompt, /Other files in the same package/);
+			assert.match(prompt, /DSN string/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
 });

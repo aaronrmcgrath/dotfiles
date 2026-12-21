@@ -246,9 +246,79 @@ func isModuleCache(dir string) bool {
 	return filepath.Base(dir) == "mod" && filepath.Base(filepath.Dir(dir)) == "pkg"
 }
 
+// siblingDecls lists package-level types (full source) and func/method signatures from the
+// other non-test .go files in the same directory as file. The local coder needs these to
+// reference fields, methods and types it cannot see from the target file alone.
+func siblingDecls(file string) (string, error) {
+	dir := filepath.Dir(file)
+	self, _ := filepath.Abs(file)
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return "", err
+	}
+	fset := token.NewFileSet()
+	var typeSrc, sigs []string
+	for _, ent := range entries {
+		name := ent.Name()
+		if ent.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		path := filepath.Join(dir, name)
+		if abs, _ := filepath.Abs(path); abs == self {
+			continue
+		}
+		src, rerr := os.ReadFile(path)
+		if rerr != nil {
+			continue
+		}
+		f, perr := parser.ParseFile(fset, path, src, parser.ParseComments)
+		if perr != nil {
+			continue
+		}
+		for _, decl := range f.Decls {
+			switch d := decl.(type) {
+			case *ast.FuncDecl:
+				sigs = append(sigs, fmt.Sprintf("%s (%s)", funcSignature(fset, d), name))
+			case *ast.GenDecl:
+				if d.Tok != token.TYPE {
+					continue
+				}
+				for _, spec := range d.Specs {
+					ts, ok := spec.(*ast.TypeSpec)
+					if !ok {
+						continue
+					}
+					var buf bytes.Buffer
+					_ = printer.Fprint(&buf, fset, &ast.GenDecl{Tok: token.TYPE, Specs: []ast.Spec{ts}})
+					typeSrc = append(typeSrc, strings.TrimSpace(buf.String()))
+				}
+			}
+		}
+	}
+	var out []string
+	if len(typeSrc) > 0 {
+		out = append(out, "Package types:", strings.Join(typeSrc, "\n\n"))
+	}
+	if len(sigs) > 0 {
+		out = append(out, "Package functions and methods:", strings.Join(sigs, "\n"))
+	}
+	return strings.Join(out, "\n\n"), nil
+}
+
 func main() {
 	checkTmplDir := flag.String("check-templates", "", "validate all .html/.tmpl/.gohtml templates under dir")
+	siblingsFile := flag.String("siblings", "", "print package types and signatures from sibling files of this .go file")
 	flag.Parse()
+
+	if *siblingsFile != "" {
+		out, err := siblingDecls(*siblingsFile)
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		fmt.Print(out)
+		return
+	}
 
 	if *checkTmplDir != "" {
 		if err := checkTemplates(*checkTmplDir); err != nil {

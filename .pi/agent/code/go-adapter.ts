@@ -13,6 +13,7 @@ const GO_AST_BIN = join(import.meta.dirname, "bin", "go-ast");
 const DEFAULT_CHECK_TIMEOUT_MS = 60_000;
 const DEFAULT_TEST_TIMEOUT_MS = 60_000;
 const DEFAULT_SEC_TIMEOUT_MS = 120_000;
+const SIBLING_CONTEXT_MAX_CHARS = 6000;
 
 function resolveBin(name: string): string | undefined {
 	const pathDirs = (process.env.PATH || "").split(":").filter(Boolean);
@@ -145,6 +146,14 @@ export const goAdapter: LanguageAdapter = {
 
 	fastLint(filePath: string, source: string) {
 		return runFastLint(filePath, source);
+	},
+
+	async siblingContext(projectRoot: string, file: string): Promise<string> {
+		const bin = await ensureGoAstBin();
+		const abs = resolve(projectRoot, file);
+		const { stdout } = await execFileAsync(bin, ["-siblings", abs], { timeout: 10_000 });
+		if (stdout.length <= SIBLING_CONTEXT_MAX_CHARS) return stdout;
+		return `${stdout.slice(0, SIBLING_CONTEXT_MAX_CHARS)}\n[sibling context truncated]`;
 	},
 
 	async check(projectRoot: string, files?: string[]): Promise<CheckResult> {

@@ -10,6 +10,7 @@ Scope: local dev tooling for pi (`~/.pi/agent`) and the session observer (`pi-se
 
 ## Done
 
+- Go write context (2026-12-21): `code_write_symbol` passes package types (full bodies) and func/method signatures from sibling non-test files to the local coder (`go-ast -siblings`, capped at 6000 chars), and fails fast with no coder call when the target file does not parse. Tests in `tests/code-go.test.mjs` (301/301).
 - `pi-session` CLI (`list`, `show`, `observe`, `follow`), symlinked to `~/.local/bin`.
 - `--json` on `list` and `show`.
 - Missing-cwd detection (stale shell after a directory rename).
@@ -25,7 +26,7 @@ Scope: local dev tooling for pi (`~/.pi/agent`) and the session observer (`pi-se
 
 ## Next
 
-- [ ] Raise `code_write_symbol` Go pass rate (64% -> 80%+): pass sibling struct/interface/method signatures to the local coder and add a pre-flight compile check in `~/.pi/agent/code/go-adapter.ts` (addresses 58% of `coder_gave_up` failures).
+- [ ] Confirm `code_write_symbol` Go pass rate reaches 80%+ on real sessions (live A/B on 3 cross-file tasks: 2/6 without sibling context -> 6/6 with it, `coder14-ext`; the 2 easy tasks passed in both arms, so they don't discriminate). Sibling context and pre-flight are in; log history shows 71% Go over all sessions.
 - [ ] Ollama VRAM tuning: test `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` in `/etc/systemd/system/ollama.service.d/context.conf`, benchmark with `gpu-monitor`, and decide whether to drop unused 32B blobs (~19 GB).
 - [ ] Compare `seconds_per_coder_success` and `coder_success_rate` across sessions to judge coder-model or retry changes (and verify the Dec 16 fail-fast + 15-line insert gate on the next long session).
 - [ ] Write-gate coverage check: count `write`/`edit` on code extensions that were not blocked, to find marker-less projects (no `go.mod` or `project.godot`).
