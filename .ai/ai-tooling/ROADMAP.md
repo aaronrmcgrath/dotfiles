@@ -10,7 +10,7 @@ Scope: local dev tooling for pi (`~/.pi/agent`) and the session observer (`pi-se
 
 ## Done
 
-- Go write context (2026-12-21): `code_write_symbol` passes package types (full bodies) and func/method signatures from sibling non-test files to the local coder (`go-ast -siblings`, capped at 6000 chars), and fails fast with no coder call when the target file does not parse. Tests in `tests/code-go.test.mjs` (301/301).
+- Go write context (2026-12-21): `code_write_symbol` passes package types (full bodies) and func/method signatures from sibling non-test files to the local coder (`go-ast -siblings`, capped at 6000 chars), and fails fast with no coder call when the target file does not parse. Tests in `tests/code-go.test.mjs` (306/306 suite, 14/14 contract). Commit `e47c989`.
 - `pi-session` CLI (`list`, `show`, `observe`, `follow`), symlinked to `~/.local/bin`.
 - `--json` on `list` and `show`.
 - Missing-cwd detection (stale shell after a directory rename).
@@ -33,7 +33,10 @@ Scope: local dev tooling for pi (`~/.pi/agent`) and the session observer (`pi-se
 - [x] Document the marker-file dependency for the `.go`/`.gd`/`.py` gate rules (`code/ADDING_A_LANGUAGE.md`, 2026-12-21).
 - [x] `code_delete_symbol` (2026-12-21): fixed `Type.Method` lookup for Go pointer receivers (`findSymbol`), and added a reference pre-check that refuses a delete while the name is still referenced, listing `file:line` (nothing written). Approximate: bare-name text search, so comments and strings count as references. No GDScript test covers the pre-check yet.
 - [x] `code_change_signature` (0/5) (2026-12-21): not a bug. The only recent call was on Go, which is not implemented. Kept GDScript-only; Go support deferred (not worth it without demand).
-- [ ] Confirm `code_*` GDScript path end to end (write, patch, test) on a real `aeon-astra` `.gd` file before relying on it, and inspect why `*_change_signature` (0/5) and `code_delete_symbol` (51%) fail.
+- [ ] Confirm `code_*` GDScript path end to end (write, patch, test) on a real `aeon-astra` `.gd` file before relying on it. `code_change_signature` (0/5) was resolved as not-a-bug (see above). `code_delete_symbol` lookup fix shipped (`b7a09ad`), so re-measure its 51% rate on new sessions.
+
+- [x] Verify-cycle review (2026-12-22, local scan, no cloud tokens): 1,428 verify bash turns across sessions. `gd_check` already batches (a file list runs in one Godot process), so a new batch mode would duplicate it. Most waste is raw `godot --headless` bash: 331 compile checks, 128 test runs, 165 imports, 180 other script runs (all history). Last 30 days: 12 raw headless calls across 2 sessions (10 test runs, 1 compile check), used for troubleshooting. Decision: no guard. A block would hit intentional debugging for little gain.
+- [ ] `gd_run`-style tool for Godot debugging: run headless with trimmed output and errors listed first (`SCRIPT ERROR`, `Parse Error`, failing `GDTEST_FAIL` lines) plus a short raw tail. Replaces hand-built `godot --headless ... | grep` commands while keeping raw output available. Needs a project-scoped session to test on a real `.gd` file.
 
 ## Parked
 
