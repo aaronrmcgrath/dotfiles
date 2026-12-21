@@ -235,7 +235,7 @@ describe("code_* engine + Go adapter", () => {
 			assert.equal(readFileSync(join(dir, "server.go"), "utf8").includes("helperUnused"), false);
 
 			const before = readFileSync(join(dir, "server.go"), "utf8");
-			await assert.rejects(() => engine.deleteSymbol(dir, "server.go", "HandleIndex"), /reverted/);
+			await assert.rejects(() => engine.deleteSymbol(dir, "server.go", "HandleIndex"), /still referenced/);
 			assert.equal(readFileSync(join(dir, "server.go"), "utf8"), before);
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
@@ -444,6 +444,24 @@ describe("deleteSymbol Go method lookup", () => {
 			const res = await engine.deleteSymbol(dir, "main.go", "Store.Create");
 			assert.equal(res.removed.qualifiedName, "(*Store).Create");
 			assert.doesNotMatch(readFileSync(join(dir, "main.go"), "utf8"), /Create\(\)/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});
+
+describe("deleteSymbol reference pre-check", () => {
+	it("refuses to delete a symbol that is still referenced, without writing", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "code-go-ref-"));
+		try {
+			writeFileSync(join(dir, "go.mod"), "module example.com/ref\n\ngo 1.22\n");
+			writeFileSync(join(dir, "main.go"), "package main\n\nfunc main() { Used() }\n\nfunc Used() {}\n\nfunc Dead() {}\n");
+			const before = readFileSync(join(dir, "main.go"), "utf8");
+			await assert.rejects(() => engine.deleteSymbol(dir, "main.go", "Used"), /still referenced[\s\S]*main\.go:3/);
+			assert.equal(readFileSync(join(dir, "main.go"), "utf8"), before);
+
+			const res = await engine.deleteSymbol(dir, "main.go", "Dead");
+			assert.equal(res.removed.name, "Dead");
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}

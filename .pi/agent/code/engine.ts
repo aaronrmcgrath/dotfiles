@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import {
 	callLocalCoder,
@@ -495,6 +495,34 @@ export async function writeSymbol(
 	throw new Error(`Local coder failed after ${attempts} attempts (${models.join(" -> ")}). Last error:\n${lastError}${hint}`);
 }
 
+const REFERENCE_SKIP_DIRS = new Set([".git", "vendor", "node_modules", ".godot", "bin"]);
+
+// Approximate: a bare-name text search over the adapter's source files. Misses dynamic calls, reports comments and strings as hits.
+function findReferences(root: string, exts: string[], name: string, defRel: string, sym: SymbolInfo): string[] {
+	const re = new RegExp(`\\b${name}\\b`);
+	const hits: string[] = [];
+	const stack = [root];
+	while (stack.length && hits.length < 20) {
+		const dir = stack.pop()!;
+		for (const ent of readdirSync(dir, { withFileTypes: true })) {
+			if (ent.name.startsWith(".") || REFERENCE_SKIP_DIRS.has(ent.name)) continue;
+			const full = join(dir, ent.name);
+			if (ent.isDirectory()) {
+				stack.push(full);
+				continue;
+			}
+			if (!exts.includes(extname(ent.name).toLowerCase())) continue;
+			const rel = relative(root, full);
+			const lines = readFileSync(full, "utf8").split(/\r?\n/);
+			lines.forEach((line, idx) => {
+				if (rel === defRel && idx + 1 >= sym.startLine && idx + 1 <= sym.endLine) return;
+				if (re.test(line)) hits.push(`${rel}:${idx + 1}`);
+			});
+		}
+	}
+	return hits;
+}
+
 export async function deleteSymbol(
 	cwd: string,
 	rawFile: string,
@@ -508,6 +536,13 @@ export async function deleteSymbol(
 	const outline = await adapter.listSymbols(abs, original);
 	const sym = findSymbol(outline.symbols, symbolName);
 	if (!sym) throw new Error(`Symbol '${symbolName}' not found in ${rel}`);
+
+	const refs = findReferences(root, adapter.extensions, sym.name, rel, sym);
+	if (refs.length > 0) {
+		throw new Error(
+			`Refusing to delete '${symbolName}': still referenced (nothing changed). Remove or update these first:\n${refs.join("\n")}`,
+		);
+	}
 
 	const lines = original.split(/\r?\n/);
 	const nextLines = [...lines.slice(0, sym.startLine - 1), ...lines.slice(sym.endLine)];
