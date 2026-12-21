@@ -92,7 +92,8 @@ function resolveProjectFile(cwd: string, rawFile: string, adapter: LanguageAdapt
 }
 
 function findSymbol(symbols: SymbolInfo[], name: string): SymbolInfo | undefined {
-	const exactQual = symbols.filter((s) => s.qualifiedName === name);
+	const ptrForm = name.replace(/^(\w+)\./, "(*$1).");
+	const exactQual = symbols.filter((s) => s.qualifiedName === name || (ptrForm !== name && s.qualifiedName === ptrForm));
 	if (exactQual.length === 1) return exactQual[0];
 	const byName = symbols.filter((s) => s.name === name);
 	if (byName.length === 1) return byName[0];

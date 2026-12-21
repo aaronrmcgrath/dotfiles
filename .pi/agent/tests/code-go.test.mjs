@@ -434,3 +434,18 @@ describe("project root is required for writes", () => {
 		}
 	});
 });
+
+describe("deleteSymbol Go method lookup", () => {
+	it("accepts Type.Method for a pointer-receiver method", async () => {
+		const dir = mkdtempSync(join(tmpdir(), "code-go-del-"));
+		try {
+			writeFileSync(join(dir, "go.mod"), "module example.com/del\n\ngo 1.22\n");
+			writeFileSync(join(dir, "main.go"), "package main\n\nfunc main() {}\n\ntype Store struct{}\n\nfunc (s *Store) Create() {}\n\nfunc (s *Store) Keep() {}\n");
+			const res = await engine.deleteSymbol(dir, "main.go", "Store.Create");
+			assert.equal(res.removed.qualifiedName, "(*Store).Create");
+			assert.doesNotMatch(readFileSync(join(dir, "main.go"), "utf8"), /Create\(\)/);
+		} finally {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+});
