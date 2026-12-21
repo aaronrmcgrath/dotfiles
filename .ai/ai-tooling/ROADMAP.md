@@ -26,6 +26,8 @@ Scope: local dev tooling for pi (`~/.pi/agent`) and the session observer (`pi-se
 
 ## Next
 
+- [x] `code_test` multi-target bug (2026-12-22, commit `13d3873`): the agent passed `./a ./b` as one arg, so `go test` failed with 'directory not found'. Targets are now split on whitespace. Test in `tests/code-go.test.mjs` fails on the old code and passes with the fix.
+- [ ] Session `01a29a53` (tackboard, 2026-12-21) data point for the Go items: 10 coder attempts, 6 ok (60%); 2 `syntax_error` failures on `internal/server/server.go`, and 2 `verify_reverted`. Shrink-guard fired once, correctly (132 -> 3 lines). Investigate the `syntax_error` coder failures next.
 - [ ] Confirm `code_write_symbol` Go pass rate reaches 80%+ on real sessions (live A/B on 3 cross-file tasks: 2/6 without sibling context -> 6/6 with it, `coder14-ext`; the 2 easy tasks passed in both arms, so they don't discriminate). Sibling context and pre-flight are in; log history shows 71% Go over all sessions.
 - [x] Ollama VRAM tuning (2026-12-21): `OLLAMA_FLASH_ATTENTION=1` + `OLLAMA_KV_CACHE_TYPE=q8_0` kept on. coder32-ext: 22 GB / 70% GPU (flags) vs 24 GB / 64% GPU (off); Go A/B identical (4/6 no siblings, 6/6 with). Speed not conclusively compared. Flags-off config saved as `context.conf.off`/`.bak`. Keep coder32-ext. `qwen2.5-coder:32b` shares its 19 GB blob with `coder32-ext`, so removing the tag frees no space (the blob must stay). Removed the `qwen2.5-coder:32b` entry from `models.json`; the Ollama tag stays installed by choice.
 - [ ] Compare `seconds_per_coder_success` and `coder_success_rate` across sessions to judge coder-model or retry changes (and verify the Dec 16 fail-fast + 15-line insert gate on the next long session).
