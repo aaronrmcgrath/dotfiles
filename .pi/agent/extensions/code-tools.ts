@@ -193,6 +193,7 @@ export default function (pi: ExtensionAPI) {
 			symbol_name: Type.Optional(Type.String({ description: "Existing symbol to replace (omit to insert)" })),
 			after_symbol: Type.Optional(Type.String({ description: "Insert after this symbol (when symbol_name is omitted)" })),
 			allow_shrink: Type.Optional(Type.Boolean({ description: "Set true only if intentionally shrinking a >=20-line symbol by >50%" })),
+			allow_signature_change: Type.Optional(Type.Boolean({ description: "Set true only if intentionally changing a Go func/method signature; update the call sites too" })),
 			stateful: Type.Optional(Type.Boolean({ description: "Required true in hybrid mode for surgical <=5-line edits or coder fallback" })),
 		}),
 		execute: async (_id, params, _signal, _u, ctx) => {

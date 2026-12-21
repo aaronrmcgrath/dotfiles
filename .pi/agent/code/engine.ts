@@ -249,11 +249,19 @@ export async function newFile(
 	throw new Error(`Local coder failed to create ${rel} after ${attempts} attempts. Last error:\n${lastError}`);
 }
 
+/** Declaration text of a Go func or method: everything before the body's opening brace, whitespace-normalised. Null when there is no body. */
+export function goSignatureOf(source: string): string | null {
+	const brace = source.indexOf("{");
+	if (brace < 0) return null;
+	return source.slice(0, brace).replace(/\s+/g, " ").trim();
+}
+
 export interface PatchSymbolParams {
 	file: string;
 	source: string;
 	symbol_name?: string;
 	after_symbol?: string;
+	allow_signature_change?: boolean;
 	allow_shrink?: boolean;
 	stateful?: boolean;
 	/** Internal flag set by writeSymbol to bypass hybrid direct-patch gate. */
@@ -296,6 +304,15 @@ export async function patchSymbol(
 		}
 		const oldSlice = lines.slice(sym.startLine - 1, sym.endLine);
 		const oldCount = oldSlice.length;
+		if (adapter.id === "go" && !params.allow_signature_change) {
+			const before = goSignatureOf(oldSlice.join("\n"));
+			const after = goSignatureOf(cleanSource);
+			if (before !== null && after !== null && before !== after) {
+				throw new Error(
+					`Signature change blocked for '${params.symbol_name}': was "${before}", new is "${after}". Keep the signature, or pass allow_signature_change: true if the change is intentional and you will update the call sites.`,
+				);
+			}
+		}
 		if (oldCount >= 20 && newLines.length < oldCount * 0.5 && !params.allow_shrink) {
 			throw new Error(
 				`Shrink-guard blocked replacing '${params.symbol_name}' (${oldCount} lines -> ${newLines.length} lines). Pass allow_shrink: true if intentional.`,

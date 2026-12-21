@@ -121,6 +121,40 @@ describe("code_* engine + Go adapter", () => {
 		}
 	});
 
+	it("patchSymbol refuses a Go signature change unless allow_signature_change is set, and leaves the file untouched", async () => {
+		const before = readFileSync(join(dir, "server.go"), "utf8");
+		await assert.rejects(
+			() =>
+				engine.patchSymbol(dir, {
+					file: "server.go",
+					symbol_name: "helperUnused",
+					stateful: true,
+					source: "func helperUnused(n int) string {\n\treturn \"x\"\n}",
+				}),
+			/Signature change blocked/,
+		);
+		assert.equal(readFileSync(join(dir, "server.go"), "utf8"), before);
+
+		const res = await engine.patchSymbol(dir, {
+			file: "server.go",
+			symbol_name: "helperUnused",
+			stateful: true,
+			allow_signature_change: true,
+			source: "func helperUnused(n int) string {\n\treturn \"x\"\n}",
+		});
+		assert.equal(res.action, "replaced");
+	});
+
+	it("patchSymbol allows a body edit that keeps the signature", async () => {
+		const res = await engine.patchSymbol(dir, {
+			file: "server.go",
+			symbol_name: "helperUnused",
+			stateful: true,
+			source: 'func helperUnused() string {\n\treturn "updated"\n}',
+		});
+		assert.equal(res.action, "replaced");
+	});
+
 	it("patchSymbol enforces hybrid gate, shrink-guard, and auto-revert on compile error", async () => {
 		try {
 			// Hybrid gate blocks without stateful: true
@@ -359,6 +393,16 @@ describe("code_* engine + Go adapter", () => {
 		} finally {
 			rmSync(dir, { recursive: true, force: true });
 		}
+	});
+});
+
+describe("goSignatureOf", () => {
+	it("returns the declaration up to the body brace, whitespace-normalised", () => {
+		assert.equal(engine.goSignatureOf("func (s *Server)  HandleIndex(w http.ResponseWriter,\n\tr *http.Request) error {\n\treturn nil\n}"), "func (s *Server) HandleIndex(w http.ResponseWriter, r *http.Request) error");
+	});
+
+	it("returns null when there is no body (interface method declaration)", () => {
+		assert.equal(engine.goSignatureOf("Save(id int) error"), null);
 	});
 });
 
