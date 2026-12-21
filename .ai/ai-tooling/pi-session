@@ -123,7 +123,7 @@ def classify_coder_failure(msg):
         return "syntax_error"
     if any(k in low for k in ("timed out", "timeout", "ollama coder http", "econnrefused", "aborted")):
         return "timeout_or_http"
-    if any(k in low for k in ("lint:", "security", "xss", "forbidden")):
+    if any(k in low for k in ("lint:", "fast lint", "security", "xss", "forbidden")):
         return "lint_or_security"
     return "other"
 

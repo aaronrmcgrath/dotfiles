@@ -58,6 +58,25 @@ class ClassifyCoderFailure(unittest.TestCase):
     def test_wrapper_without_real_error_stays_other(self):
         self.assertClass("code_write_symbol error: Local coder failed after 2 attempts (coder14-ext). Last error:", "other")
 
+    def test_wrapper_classifies_the_real_error_after_last_error(self):
+        body = (
+            "code_write_symbol error: Local coder failed after 2 attempts (coder14-ext). Last error:\n"
+            "Verification failed (reverted internal/server/server.go):\n"
+            "internal/server/server.go:57:1: syntax error: non-declaration statement outside function body"
+        )
+        self.assertClass(body, "syntax_error")
+
+    def test_wrapper_with_undefined_field_is_undefined_symbol(self):
+        body = (
+            "code_write_symbol error: Local coder failed after 2 attempts (coder14-ext). Last error:\n"
+            "s.templates undefined (type *Server has no field or method templates)"
+        )
+        self.assertClass(body, "undefined_symbol")
+
+    def test_wrapper_with_lint_rejection_is_lint_or_security(self):
+        body = "code_write_symbol error: Local coder failed after 2 attempts (coder14-ext). Last error:\nFast lint rejected output:\nsecret found"
+        self.assertClass(body, "lint_or_security")
+
 
 if __name__ == "__main__":
     sys.exit(0 if unittest.main(exit=False).result.wasSuccessful() else 1)
