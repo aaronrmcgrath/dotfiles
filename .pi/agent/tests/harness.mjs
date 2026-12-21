@@ -29,7 +29,10 @@ export function exec(cmd, args, opts = {}) {
 export async function loadTools(logDir) {
 	const dir = mkdtempSync(join(tmpdir(), "gdtools-ext-"));
 	cpSync(join(here, "stubs", "node_modules"), join(dir, "node_modules"), { recursive: true });
-	for (const f of ["godot-tools.ts", "guard.ts"]) copyFileSync(join(EXT, f), join(dir, f));
+	mkdirSync(join(dir, "extensions"), { recursive: true });
+	for (const f of ["godot-tools.ts", "guard.ts"]) copyFileSync(join(EXT, f), join(dir, "extensions", f));
+	mkdirSync(join(dir, "code"), { recursive: true });
+	for (const f of ["gdscript-adapter.ts", "types.ts"]) copyFileSync(join(here, "..", "code", f), join(dir, "code", f));
 	process.env.PI_AGENT_LOG_DIR = logDir;
 	const tools = {};
 	const pi = {
@@ -37,7 +40,7 @@ export async function loadTools(logDir) {
 		on: () => {},
 		exec,
 	};
-	const mod = await import(join(dir, "godot-tools.ts"));
+	const mod = await import(join(dir, "extensions", "godot-tools.ts"));
 	mod.default(pi);
 	return tools;
 }

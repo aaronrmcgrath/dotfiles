@@ -215,6 +215,35 @@ export function attributeErrors(output: string): Map<string, string[]> {
 	return byFile;
 }
 
+const RUN_TAIL_LINES = 20;
+const RUN_MAX_PROBLEMS = 60;
+
+/** Group a headless Godot run into errors (first) plus a raw tail, so debugging output stays readable and nothing is hidden. */
+export function summariseGodotRun(out: string, timedOut: boolean): { failed: boolean; text: string } {
+	const lines = out.split("\n").map((l) => l.trimEnd()).filter((l) => l.trim() !== "");
+	const problems: string[] = [];
+	const seen = new Set<string>();
+	const push = (l: string) => {
+		if (!seen.has(l) && problems.length < RUN_MAX_PROBLEMS) {
+			seen.add(l);
+			problems.push(l);
+		}
+	};
+	for (const line of lines) {
+		const t = line.trim();
+		if (/^GDTEST_FAIL\b|^GDCHECK_FAIL\b|^SCRIPT ERROR|Parse Error|Compile Error/.test(t)) push(t);
+		else if (/^at: |^ERROR:|Exception|Invalid (call|access|get|set|type|operation)|crash/i.test(t)) push(t);
+	}
+	for (const [file, errs] of attributeErrors(out)) {
+		for (const e of errs) push(`[${file}] ${e}`);
+	}
+	const tail = lines.slice(-RUN_TAIL_LINES);
+	const failed = timedOut || problems.length > 0;
+	const head = timedOut ? "TIMED OUT" : failed ? "FAILED" : "OK";
+	const errBlock = problems.length ? problems.join("\n") : "(no error lines)";
+	return { failed, text: `${head}\n${errBlock}\n--- last ${tail.length} lines ---\n${tail.join("\n")}` };
+}
+
 const GDTEST_OK = /^GDTEST_OK(?:[ \t]+(\S+))?/;
 const GDTEST_FAIL = /^GDTEST_FAIL(?:[ \t]+(\S+))?(?:[ \t]+(.*))?$/;
 

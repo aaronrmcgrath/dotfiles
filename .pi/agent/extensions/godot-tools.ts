@@ -8,6 +8,7 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { Type } from "typebox";
+import { summariseGodotRun } from "../code/gdscript-adapter.ts";
 
 const TOP_FUNC = /^(static\s+)?func\s+([A-Za-z_]\w*)\s*\(/;
 const CHECK_TIMEOUT_MS = 60_000;
@@ -1438,17 +1439,12 @@ export default function (realPi: ExtensionAPI) {
 				args.push("--quit-after", String(frames));
 			}
 			const r = await pi.exec("godot", args, { cwd: root, timeout: 120_000 });
-			const out = `${r.stdout}\n${r.stderr}`;
-			const errors = out
-				.split("\n")
-				.map((l) => l.trimEnd())
-				.filter((l) => /ERROR|Parse Error|Compile Error|Invalid|Exception|crash|at: /i.test(l) && !/Godot Engine v/.test(l));
-			const problems = [...new Set(errors)].slice(0, 60);
-			const failed = r.killed || problems.length > 0 || (r.code !== 0 && !params.script);
-			const head = r.killed ? "TIMED OUT (120s)" : failed ? "FAILED" : "OK";
-			const detail = problems.length ? `\n${problems.join("\n")}` : "\n(no error lines)";
+			const summary = summariseGodotRun(`${r.stdout}\n${r.stderr}`, r.killed);
+			const nonZero = r.code !== 0 && !params.script;
+			const failed = summary.failed || nonZero;
+			const label = params.script ?? `main scene, ${frames} frames`;
 			return {
-				content: [{ type: "text" as const, text: `gd_run ${head}: ${params.script ?? `main scene, ${frames} frames`} exit=${r.code}${detail}` }],
+				content: [{ type: "text" as const, text: `gd_run ${label} exit=${r.code}\n${summary.text}` }],
 				details: undefined,
 				isError: failed,
 			};
