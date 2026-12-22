@@ -90,6 +90,72 @@ const TASKS = [
 		sym: "Report",
 		spec: "Report(n) calls Run(n). If the Result is OK return its Value; otherwise return the Err message. Use the exact Result field names from result.go.",
 	},
+	{
+		id: "lookup_two_value_method",
+		class: "type_or_sig_mismatch",
+		files: {
+			"cache.go": "package main\n\ntype Cache struct{ m map[string]int }\n\nfunc (c *Cache) Lookup(k string) (int, error) { return c.m[k], nil }\n",
+		},
+		target: "score.go",
+		src: "package main\n\nvar cache = &Cache{}\n\nfunc Score(k string) int {\n\treturn 0\n}\n\nfunc main() {}\n",
+		sym: "Score",
+		spec: "Score(k) calls cache.Lookup(k), which returns (int, error). Return the int, or 0 when Lookup returns an error. Match the two-value return in cache.go.",
+	},
+	{
+		id: "nested_struct_field",
+		class: "undefined_symbol",
+		files: {
+			"customer.go": "package main\n\ntype Address struct{ City, Zip string }\n\ntype Customer struct {\n\tName string\n\tAddr Address\n}\n",
+	},
+		target: "city.go",
+		src: "package main\n\nfunc City(c Customer) string {\n\treturn \"\"\n}\n\nfunc main() {}\n",
+		sym: "City",
+		spec: "City(c) returns the city of the customer's address. Address is a nested struct field defined in customer.go; use the exact field names.",
+	},
+	{
+		id: "variadic_interface_method",
+		class: "type_or_sig_mismatch",
+		files: {
+			"log.go": "package main\n\ntype Logger interface {\n\tLogf(format string, args ...any)\n}\n\ntype stdLog struct{}\n\nfunc (stdLog) Logf(format string, args ...any) {}\n\nfunc NewLogger() Logger { return stdLog{} }\n",
+		},
+		target: "note.go",
+		src: "package main\n\nfunc Note(s string) {\n}\n\nfunc main() {}\n",
+		sym: "Note",
+		spec: "Note(s) logs s using NewLogger().Logf. Match the variadic Logf signature in log.go: pass a format string and the args.",
+	},
+	{
+		id: "generic_sum_call",
+		class: "type_or_sig_mismatch",
+		files: {
+			"sum.go": "package main\n\nfunc Sum[T int | float64](xs []T) T {\n\tvar t T\n\tfor _, x := range xs {\n\t\tt += x\n\t}\n\treturn t\n}\n",
+		},
+		target: "total.go",
+		src: "package main\n\nfunc Total(xs []float64) float64 {\n\treturn 0\n}\n\nfunc main() {}\n",
+		sym: "Total",
+		spec: "Total(xs) returns the sum of xs by calling the generic Sum from sum.go.",
+	},
+	{
+		id: "iota_status_const",
+		class: "undefined_symbol",
+		files: {
+			"acct.go": "package main\n\ntype Status int\n\nconst (\n\tActive Status = iota\n\tSuspended\n)\n\ntype Account struct{ S Status }\n",
+		},
+		target: "active.go",
+		src: "package main\n\nfunc IsActive(a Account) bool {\n\treturn false\n}\n\nfunc main() {}\n",
+		sym: "IsActive",
+		spec: "IsActive(a) reports whether a.S equals the Active constant defined in acct.go.",
+	},
+	{
+		id: "dial_error_return",
+		class: "type_or_sig_mismatch",
+		files: {
+			"dial.go": "package main\n\nimport \"errors\"\n\ntype Conn struct{ addr string }\n\nfunc Dial(addr string) (*Conn, error) {\n\tif addr == \"\" {\n\t\treturn nil, errors.New(\"empty\")\n\t}\n\treturn &Conn{addr: addr}, nil\n}\n",
+		},
+		target: "open.go",
+		src: "package main\n\nfunc Open(addr string) string {\n\treturn \"\"\n}\n\nfunc main() {}\n",
+		sym: "Open",
+		spec: "Open(addr) calls Dial(addr). On error return \"err\"; otherwise return the connection's addr field. Match Dial's two-value return from dial.go.",
+	},
 ];
 
 async function runOne(task, withSiblings) {

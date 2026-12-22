@@ -251,9 +251,11 @@ export async function newFile(
 
 /** Declaration text of a Go func or method: everything before the body's opening brace, whitespace-normalised. Null when there is no body. */
 export function goSignatureOf(source: string): string | null {
-	const brace = source.indexOf("{");
+	const start = source.search(/\bfunc\b/);
+	if (start < 0) return null;
+	const brace = source.indexOf("{", start);
 	if (brace < 0) return null;
-	return source.slice(0, brace).replace(/\s+/g, " ").trim();
+	return source.slice(start, brace).replace(/\s+/g, " ").trim();
 }
 
 export interface PatchSymbolParams {

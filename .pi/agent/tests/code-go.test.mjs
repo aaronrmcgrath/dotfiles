@@ -401,6 +401,13 @@ describe("goSignatureOf", () => {
 		assert.equal(engine.goSignatureOf("func (s *Server)  HandleIndex(w http.ResponseWriter,\n\tr *http.Request) error {\n\treturn nil\n}"), "func (s *Server) HandleIndex(w http.ResponseWriter, r *http.Request) error");
 	});
 
+	it("ignores leading declarations before the func keyword", () => {
+		assert.equal(
+			engine.goSignatureOf("const (\n\tActive Status = iota\n)\n\nfunc IsActive(a Account) bool {\n\treturn false\n}"),
+			"func IsActive(a Account) bool",
+		);
+	});
+
 	it("returns null when there is no body (interface method declaration)", () => {
 		assert.equal(engine.goSignatureOf("Save(id int) error"), null);
 	});
