@@ -27,7 +27,7 @@ description: "Go + stdlib html/template + HTMX rules: code_* symbol edits, httpt
 
 ## Security Defaults
 
-- **XSS:** Never wrap user input in `template.HTML`, `template.JS`, `template.CSS`, `template.URL`, or `template.HTMLAttr`. Never interpolate `{{...}}` inside `hx-on*` attributes.
+- **XSS:** Never wrap user input in `template.HTML`, `template.JS`, `template.CSS`, `template.URL`, or `template.HTMLAttr`. Never interpolate `{{...}}` inside `hx-on*` attributes. The one sanctioned exception is `internal/module/rss/summary.go` (`SANCTIONED_TEMPLATE_CONVERSIONS` in `code/lint.ts`); the lint gate flags these conversions in every other Go file.
 - **CSRF:** Cookie-authenticated mutating routes (`POST`/`PUT`/`DELETE`) must enforce CSRF protection (`http.CrossOriginProtection` or CSRF token via `hx-headers` + `SameSite=Lax`/`Strict` + `HttpOnly` + `Secure` cookies).
 - **HTTP timeouts:** Always configure `&http.Server{ReadHeaderTimeout: ..., ReadTimeout: ..., WriteTimeout: ..., IdleTimeout: ...}`; avoid bare `http.ListenAndServe`.
 - **SQL & Secrets:** Parameterized queries only (`$1`/`?`), never string concatenation. Load secrets from env vars. Run **`sec_scan`** (`gosec`, `govulncheck`, `gitleaks`) before committing.

@@ -56,6 +56,17 @@ describe("fast lint", () => {
 		const htmlBad = lint.runFastLint("templates/a.html", '<div hx-on:click="alert({{.Name}})">{{ .Raw | safe }}</div>');
 		assert.equal(htmlBad.errors.length, 2);
 	});
+
+	it("exempts only the sanctioned template.HTML conversion in rss/summary.go", () => {
+		const conv = "out := template.HTML(summary)";
+		const conversionErrors = (path) =>
+			lint.runFastLint(path, conv).errors.filter((e) => e.includes("unescaped template conversion")).length;
+
+		assert.equal(conversionErrors("internal/module/rss/summary.go"), 0);
+		assert.equal(conversionErrors("internal/module/rss/feed.go"), 1);
+		assert.equal(conversionErrors("internal/other/summary.go"), 1);
+		assert.equal(conversionErrors("x/notinternal/module/rss/summary.go"), 1);
+	});
 });
 
 describe("code_* engine + Go adapter", () => {

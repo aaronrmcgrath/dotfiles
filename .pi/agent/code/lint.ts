@@ -54,7 +54,7 @@ export function runFastLint(filePath: string, source: string): LintResult {
 		}
 
 		if (isGo && !inTest) {
-			if (/\btemplate\.(HTML|JS|CSS|URL|HTMLAttr)\s*\(/.test(line) && !SANCTIONED_TEMPLATE_CONVERSIONS.some((p) => filePath.endsWith(p))) {
+			if (/\btemplate\.(HTML|JS|CSS|URL|HTMLAttr)\s*\(/.test(line) && !SANCTIONED_TEMPLATE_CONVERSIONS.some((p) => filePath === p || filePath.endsWith(`/${p}`))) {
 				errors.push(`${filePath}:${ln}: unescaped template conversion (${line.trim()}) risks XSS; rely on html/template auto-escaping`);
 			}
 			if (/\bhttp\.ListenAndServe\s*\(/.test(line)) {
