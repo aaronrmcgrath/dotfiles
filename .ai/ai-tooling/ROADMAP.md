@@ -43,7 +43,7 @@ Suite: 317/317 (`tests/run.sh`), contract 14/14 (`scripts/check-extensions.mjs`)
 - [x] `code_delete_symbol` GDScript pre-check: tested (`tests/code-gdscript.test.mjs`, 2026-12-21). Refuses a func called from another file with `file:line`, writes nothing. Comment mentions count as references (text search, documented). Mutation check (pre-check disabled) fails both refusal tests. Suite 322/322.
 - [ ] `code_*` GDScript end to end (write, patch, test) on a real `aeon-astra` `.gd` file. Project-scoped session needed.
 - [ ] `gd_run` on a real `aeon-astra` `.gd` file. Project-scoped session needed.
-- [ ] Re-measure `code_delete_symbol` refusal rate on new sessions (previous 51% figure predates the lookup fix in `b7a09ad`).
+- [ ] Re-measure `code_delete_symbol` refusal rate on new sessions (2026-12-21 check: 37 routing-log calls, all `.go`, 19 ok / 18 not ok; the log has no error text so this is NOT a refusal rate. Real tool results in 4 session files, 0 refusals. The only "Refusing to delete" transcript text is the feature's own development session. Stays open until a real session hits a refusal. Previous 51% figure predates the lookup fix in `b7a09ad`).
 
 ## Parked
 
