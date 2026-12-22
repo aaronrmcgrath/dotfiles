@@ -53,6 +53,45 @@ describe("gdscript adapter: listSymbols", () => {
 	});
 });
 
+describe("gdscript adapter: deleteSymbol reference pre-check", () => {
+	it("refuses to delete a func still called from another file, and writes nothing", async () => {
+		const root = mkdtempSync(join(tmpdir(), "code-gd-ref-"));
+		try {
+			writeFileSync(join(root, "project.godot"), "[application]\n");
+			writeFileSync(join(root, "a.gd"), "extends Node\n\nfunc heal() -> void:\n\tpass\n\nfunc dead() -> void:\n\tpass\n");
+			writeFileSync(join(root, "b.gd"), "extends Node\n\nfunc run() -> void:\n\theal()\n");
+			const before = readFileSync(join(root, "a.gd"), "utf8");
+			await assert.rejects(() => engine.deleteSymbol(root, "a.gd", "heal"), /still referenced[\s\S]*b\.gd:4/);
+			assert.equal(readFileSync(join(root, "a.gd"), "utf8"), before);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+	it("counts a mention in a comment as a reference (text search, documented limit)", async () => {
+		const root = mkdtempSync(join(tmpdir(), "code-gd-ref-"));
+		try {
+			writeFileSync(join(root, "project.godot"), "[application]\n");
+			writeFileSync(join(root, "a.gd"), "extends Node\n\nfunc heal() -> void:\n\tpass\n\nfunc dead() -> void:\n\tpass\n");
+			writeFileSync(join(root, "b.gd"), "extends Node\n\n# old code used heal() here\nfunc run() -> void:\n\tpass\n");
+			await assert.rejects(() => engine.deleteSymbol(root, "a.gd", "heal"), /still referenced[\s\S]*b\.gd:3/);
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+	it("ignores a same-named symbol's own definition lines", async () => {
+		const root = mkdtempSync(join(tmpdir(), "code-gd-ref-"));
+		try {
+			writeFileSync(join(root, "project.godot"), "[application]\n");
+			writeFileSync(join(root, "a.gd"), "extends Node\n\nfunc dead() -> void:\n\tdead_helper()\n\nfunc alive() -> void:\n\tpass\n");
+			const res = await engine.deleteSymbol(root, "a.gd", "dead").catch((e) => e);
+			if (res instanceof Error && /still referenced/.test(res.message)) assert.fail("own body must not count as a reference");
+			assert.equal(res.removed?.name, "dead", "delete should proceed when only its own body mentions the name");
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	});
+});
+
 describe("gdscript adapter: lint", () => {
 	it("flags space indentation, non-ASCII outside strings, and Godot 4 API misuse", () => {
 		assert.ok(gd.lintGdFunction("func a() -> int:\n    return 1").some((p) => /use tabs/.test(p)));
